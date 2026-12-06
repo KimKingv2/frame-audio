@@ -61,3 +61,8 @@ FRAME Audio 是以 OpenList 為音訊來源的私人音訊平台，包含 **Musi
 - Build output directory：`pages`
 
 正式環境與 Preview 環境應各自設定 `DB`、`ARTWORKS` bindings 及 `FRAME_AUDIO_ADMIN_TOKEN` Secret。詳細步驟見 [docs/CLOUDFLARE-STORAGE.md](docs/CLOUDFLARE-STORAGE.md)。
+
+## VPS Alist endpoint
+
+The canonical VPS Alist API base URL for this deployment is `https://drive.66888777.xyz`.
+Set `ALIST_VPS_API_BASE_URL` to this URL separately in the Cloudflare Pages Preview and Production environments. Keep the existing upstream account credentials in Cloudflare Secrets; do not commit credentials or tokens.
