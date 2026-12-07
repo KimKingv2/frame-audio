@@ -62,6 +62,11 @@ FRAME Audio 是以 OpenList 為音訊來源的私人音訊平台，包含 **Musi
 
 正式環境與 Preview 環境應各自設定 `DB`、`ARTWORKS` bindings 及 `FRAME_AUDIO_ADMIN_TOKEN` Secret。詳細步驟見 [docs/CLOUDFLARE-STORAGE.md](docs/CLOUDFLARE-STORAGE.md)。
 
+## OpenList Worker endpoint
+
+The canonical OpenList Worker API base URL for this deployment is `https://openlistworker.66888777.xyz`.
+Set `OPENLIST_WORKER_API_BASE_URL` separately in the Cloudflare Pages Preview and Production environments. Keep the existing Worker username and password in Cloudflare Secrets; do not commit credentials or tokens.
+
 ## VPS Alist endpoint
 
 The canonical VPS Alist API base URL for this deployment is `https://drive.66888777.xyz`.
