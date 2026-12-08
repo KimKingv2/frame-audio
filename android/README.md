@@ -9,9 +9,10 @@
 - 啟用 JavaScript、DOM Storage 與網頁音訊播放，保留原本的網站 UI、曲庫、掃描及播放邏輯。
 - Launcher 使用與 Web 側欄、首頁主視覺及 favicon 相同的 FRAME Audio 品牌標誌，以 Android Vector Drawable 繪製。
 - 關閉 Android WebView 的預設焦點裝飾，並只在 FRAME Audio 網站頁面停用觸控藍色高亮與觸控後的非鍵盤焦點外框；鍵盤導覽的 `:focus-visible` 提示保留。
-- Android 返回鍵先回到網站上一頁；網頁影片全螢幕可用返回鍵退出。
+- Android 返回鍵改由網站 UI 層級處理：先關閉對話框、手機導覽抽屜與播放佇列，再收起正在播放詳情、返回專輯／節目／資料夾／歌單上一層；其他主區域返回 Music。位於 Music 最上層時將 App 收到桌面，不呼叫 `finish()`，讓 WebView 與背景播放服務繼續存活。Cloudflare Access 等外部登入頁仍保留一般網頁歷史返回。網頁影片全螢幕可用返回鍵退出。
 - 支援網頁檔案選擇器與 HTTPS 下載，下載交由 Android Download Manager 處理。
 - 不允許混合內容、檔案 URL 讀取或忽略 TLS 憑證錯誤；WebView 的相機、麥克風等網頁權限預設拒絕。
+- Android 原生 `MediaPlaybackService` 使用 Foreground Service 與 `MediaSession`，將 Web 播放器的歌曲／節目名稱、歌手／作者、專輯與封面同步到系統媒體控制；提供播放／暫停、上一首、下一首及進度定位，供鎖屏、通知欄與系統媒體控制使用。音訊本身仍由 WebView 的 HTML5 Audio 播放，不另行下載或複製音訊。
 
 ## 開啟與建置
 
@@ -40,6 +41,6 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ## 限制
 
-這個版本的播放能力仍取決於 Android System WebView 與現有 Web 版。它尚未加入原生 Foreground Service、MediaSession 通知、鎖定畫面控制或離線曲庫，因此不能把它當成原生 Android 音訊播放器的完整替代品。背景播放是否穩定，需在實際手機上驗收；後續若需要原生鎖屏控制，再獨立補上 Android 音訊整合。
+這個版本仍由 Android System WebView 與現有 Web 版負責音訊解碼及播放，原生層只承接系統媒體工作階段、鎖屏／通知欄資訊與控制，不是 Media3／ExoPlayer 原生解碼器，也尚未支援離線曲庫。MediaSession、Foreground Service 與媒體通知已加入工程並通過 CI 建置後，仍需在實際手機驗收鎖屏封面、通知欄媒體卡片、耳機／藍牙按鍵、背景播放、系統省電策略與不同廠牌 Android 行為。
 
 首次安裝或清除 App 資料後，仍需完成 Cloudflare Access 登入；只要 WebView Cookie 未被系統清除，後續啟動會沿用該登入狀態。
