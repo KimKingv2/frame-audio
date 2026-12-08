@@ -1,47 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="FRAME Audio">
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" role="img" aria-label="FRAME Audio">
   <defs>
-    <linearGradient id="shell" x1="78" y1="40" x2="422" y2="476" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#30233f"/>
-      <stop offset=".52" stop-color="#1d1729"/>
-      <stop offset="1" stop-color="#100e18"/>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#131315"/>
+      <stop offset="1" stop-color="#101012"/>
     </linearGradient>
-    <linearGradient id="rim" x1="95" y1="86" x2="425" y2="445" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#f0e4ff"/>
-      <stop offset=".28" stop-color="#c9a8eb"/>
-      <stop offset=".66" stop-color="#8764ad"/>
-      <stop offset="1" stop-color="#4b3567"/>
+    <linearGradient id="waveform" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#A96AF2"/>
+      <stop offset=".52" stop-color="#B86CFA"/>
+      <stop offset="1" stop-color="#A968F0"/>
     </linearGradient>
-    <linearGradient id="ribbon" x1="148" y1="131" x2="342" y2="399" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#fff4ff"/>
-      <stop offset=".34" stop-color="#dfc6f7"/>
-      <stop offset=".7" stop-color="#ad87d4"/>
-      <stop offset="1" stop-color="#765293"/>
-    </linearGradient>
-    <linearGradient id="bars" x1="312" y1="274" x2="454" y2="425" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#f0e4ff"/>
-      <stop offset=".5" stop-color="#c29ee8"/>
-      <stop offset="1" stop-color="#80609f"/>
-    </linearGradient>
-    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
-      <feGaussianBlur in="SourceAlpha" stdDeviation="12" result="blur"/>
-      <feOffset dy="9" result="offset"/>
-      <feColorMatrix in="offset" type="matrix" values="0 0 0 0 0.02 0 0 0 0 0.01 0 0 0 0 0.05 0 0 0 .65 0" result="shadow"/>
-      <feMerge><feMergeNode in="shadow"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
   </defs>
-  <rect x="18" y="18" width="476" height="476" rx="136" fill="url(#shell)"/>
-  <rect x="21" y="21" width="470" height="470" rx="133" fill="none" stroke="url(#rim)" stroke-width="7" opacity=".82"/>
-  <rect x="32" y="32" width="448" height="448" rx="123" fill="none" stroke="#f4eaff" stroke-opacity=".07" stroke-width="2"/>
-  <g filter="url(#shadow)" fill="none" stroke="url(#ribbon)" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M354 153H229c-39 0-64 25-64 65v130" stroke-width="48"/>
-    <path d="M170 260h137" stroke-width="43"/>
+  <rect x="1.5" y="1.5" width="109" height="109" rx="26.5" fill="url(#background)"/>
+  <rect x="2" y="2" width="108" height="108" rx="26" fill="none" stroke="#303034" stroke-width="1.6"/>
+  <g fill="url(#waveform)">
+    <rect x="22.5" y="48" width="7" height="15" rx="3.5"/>
+    <rect x="34.5" y="39" width="7" height="33" rx="3.5"/>
+    <rect x="46.5" y="32.5" width="7" height="53" rx="3.5"/>
+    <rect x="58.5" y="25.5" width="7" height="53" rx="3.5"/>
+    <rect x="69.5" y="38" width="7" height="35" rx="3.5"/>
+    <rect x="81.5" y="52" width="7" height="9" rx="3.5"/>
   </g>
-  <g fill="url(#bars)" filter="url(#shadow)">
-    <rect x="315" y="325" width="27" height="78" rx="13.5"/>
-    <rect x="353" y="292" width="27" height="111" rx="13.5"/>
-    <rect x="391" y="257" width="27" height="146" rx="13.5"/>
-    <rect x="429" y="306" width="27" height="97" rx="13.5"/>
-  </g>
-  <path d="M198 172h139" stroke="#fff8ff" stroke-opacity=".36" stroke-width="5" stroke-linecap="round"/>
-  <path d="M187 257h100" stroke="#fff8ff" stroke-opacity=".27" stroke-width="4" stroke-linecap="round"/>
 </svg>
