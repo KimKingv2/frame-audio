@@ -15,6 +15,7 @@ export function initLibraryUI(options = {}) {
   const $ = selector => document.querySelector(selector);
   const defaultDocumentTitle = document.title || "FRAME Audio";
   let lastMediaPositionUpdate = 0;
+  let lastAndroidMediaPositionUpdate = 0;
   let mediaMetadataItemKey = "";
   let mediaSessionArtworkRequestId = 0;
   let mediaSessionArtworkPendingKey = "";
@@ -2402,24 +2403,94 @@ export function initLibraryUI(options = {}) {
       }).catch(()=>{});
     }
   }
+  function syncAndroidMediaPlaybackState(force=false) {
+    const bridge = window.FrameAudioAndroid;
+    if (!bridge || typeof bridge.updatePlaybackState !== "function") return;
+    const now = performance.now();
+    if (!force && now - lastAndroidMediaPositionUpdate < 950) return;
+    lastAndroidMediaPositionUpdate = now;
+    try {
+      bridge.updatePlaybackState(
+        !state.currentItem ? "none" : audio.paused ? "paused" : "playing",
+        Math.max(0, Number(audio.currentTime) || 0),
+        Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0,
+        Number(audio.playbackRate) > 0 ? Number(audio.playbackRate) : 1
+      );
+    } catch {}
+  }
+
+  async function nativeArtworkDataUrl(blob) {
+    if (!blob || !blob.size) return "";
+    if (blob.size > 4 * 1024 * 1024) return "";
+    try {
+      const bitmap = await createImageBitmap(blob);
+      const maxSide = 512;
+      const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+      const width = Math.max(1, Math.round(bitmap.width * scale));
+      const height = Math.max(1, Math.round(bitmap.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Canvas context unavailable");
+      context.drawImage(bitmap, 0, 0, width, height);
+      bitmap.close?.();
+      return canvas.toDataURL("image/jpeg", 0.82);
+    } catch {
+      return await new Promise(resolve => {
+        try {
+          const reader = new FileReader();
+          reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+          reader.onerror = () => resolve("");
+          reader.readAsDataURL(blob);
+        } catch {
+          resolve("");
+        }
+      });
+    }
+  }
+
+  function publishNativeMediaMetadata(title, artist, album, blob, itemKey) {
+    const bridge = window.FrameAudioAndroid;
+    if (!bridge || typeof bridge.updateMediaMetadata !== "function") return;
+    if (!blob) {
+      try { bridge.updateMediaMetadata(title, artist, album, ""); } catch {}
+      return;
+    }
+    void nativeArtworkDataUrl(blob).then(dataUrl => {
+      if (mediaMetadataItemKey !== itemKey) return;
+      try { bridge.updateMediaMetadata(title, artist, album, dataUrl); } catch {}
+    });
+  }
+
   function updateMediaPositionState(force=false) {
     const session = navigator.mediaSession;
-    if (!session || typeof session.setPositionState !== "function" || !state.currentItem) return;
-    const mediaDuration = Number(audio.duration);
-    if (!Number.isFinite(mediaDuration) || mediaDuration <= 0) return;
-    const currentPosition = Math.max(0, Math.min(mediaDuration, Number(audio.currentTime) || 0));
-    const now = performance.now();
-    if (!force && now - lastMediaPositionUpdate < 900) return;
-    try {
-      session.setPositionState({
-        duration: mediaDuration,
-        position: currentPosition,
-        playbackRate: Number(audio.playbackRate) > 0 ? Number(audio.playbackRate) : 1
-      });
-      lastMediaPositionUpdate = now;
-    } catch {
-      // Some iOS/Safari builds expose Media Session but not position state.
+    if (!state.currentItem) {
+      syncAndroidMediaPlaybackState(true);
+      return;
     }
+    const mediaDuration = Number(audio.duration);
+    const now = performance.now();
+    if (!force && now - lastMediaPositionUpdate < 900) {
+      syncAndroidMediaPlaybackState(false);
+      return;
+    }
+    if (Number.isFinite(mediaDuration) && mediaDuration > 0) {
+      const currentPosition = Math.max(0, Math.min(mediaDuration, Number(audio.currentTime) || 0));
+      if (session && typeof session.setPositionState === "function") {
+        try {
+          session.setPositionState({
+            duration: mediaDuration,
+            position: currentPosition,
+            playbackRate: Number(audio.playbackRate) > 0 ? Number(audio.playbackRate) : 1
+          });
+        } catch {
+          // Some iOS/Safari builds expose Media Session but not position state.
+        }
+      }
+      lastMediaPositionUpdate = now;
+    }
+    syncAndroidMediaPlaybackState(force);
   }
 
   function syncMediaSessionPlaybackState(forcePosition=true) {
@@ -2430,96 +2501,111 @@ export function initLibraryUI(options = {}) {
       } catch {}
     }
     if (forcePosition) updateMediaPositionState(true);
+    else syncAndroidMediaPlaybackState(true);
   }
 
   function syncMediaSessionMetadata(item) {
     const session = navigator.mediaSession;
     const title = item?.title || "";
     const artist = item ? (item.subtitle || item.artist || (Array.isArray(item.artists) ? item.artists.join(" / ") : "") || item.albumArtist || item.album || (item.itemType === "episode" ? "Podcast" : "")) : "";
+    const album = item ? String(item.album || item.showTitle || (item.itemType === "episode" ? artist : "") || "") : "";
     document.title = item
       ? [title, artist].filter(Boolean).join(" · ") + " | FRAME Audio"
       : defaultDocumentTitle;
-    if (!session) return;
 
-    const artworkHash = item ? String(item.artworkHash || item.artwork_hash || item.artwork?.sha256 || "") : "";
-    const itemKey = item ? [String(item.itemType || "audio"), String(item.id || item.path || title), artworkHash].join(":") : "";
+    if (!item) {
+      if (session) {
+        try {
+          session.metadata = null;
+          session.playbackState = "none";
+          if (typeof session.setPositionState === "function") session.setPositionState({});
+        } catch {}
+      }
+      try { window.FrameAudioAndroid?.clearMediaSession?.(); } catch {}
+      lastMediaPositionUpdate = 0;
+      lastAndroidMediaPositionUpdate = 0;
+      mediaSessionArtworkRequestId++;
+      mediaSessionArtworkPendingKey = "";
+      if (mediaSessionArtworkObjectUrl) URL.revokeObjectURL(mediaSessionArtworkObjectUrl);
+      mediaSessionArtworkObjectUrl = "";
+      mediaSessionArtworkObjectUrlKey = "";
+      return;
+    }
+
+    const artworkHash = String(item.artworkHash || item.artwork_hash || item.artwork?.sha256 || "");
+    const itemKey = [String(item.itemType || "audio"), String(item.id || item.path || title), artworkHash].join(":");
     const changed = itemKey !== mediaMetadataItemKey;
     mediaMetadataItemKey = itemKey;
-    try {
-      if (!item) {
-        session.metadata = null;
-        session.playbackState = "none";
-        if (typeof session.setPositionState === "function") session.setPositionState({});
-        lastMediaPositionUpdate = 0;
-        mediaSessionArtworkRequestId++;
-        mediaSessionArtworkPendingKey = "";
-        if (mediaSessionArtworkObjectUrl) URL.revokeObjectURL(mediaSessionArtworkObjectUrl);
-        mediaSessionArtworkObjectUrl = "";
-        mediaSessionArtworkObjectUrlKey = "";
-        return;
-      }
-      if (typeof MediaMetadata !== "undefined") {
-        const album = String(item.album || item.showTitle || (item.itemType === "episode" ? artist : "") || "");
-        const metadata = {
-          title: String(title || "未命名音訊"),
-          artist: String(artist || "FRAME Audio"),
-          album
-        };
-        let artworkUrl = "";
-        if (artworkHash) {
-          artworkUrl = new URL("/api/artwork/" + encodeURIComponent(artworkHash), window.location.origin).href;
-          if (mediaSessionArtworkObjectUrl && mediaSessionArtworkObjectUrlKey === itemKey) {
-            metadata.artwork = [{ src: mediaSessionArtworkObjectUrl }];
-          } else {
-            // Resolve the protected artwork inside the authenticated page.
-            // Media Session receives a blob URL, not a private API URL that
-            // the OS/Bluetooth metadata consumer would need to authorize.
-            metadata.artwork = [{ src: artworkUrl }];
-          }
-        }
-        session.metadata = new MediaMetadata(metadata);
+    const metadata = {
+      title: String(title || "未命名音訊"),
+      artist: String(artist || "FRAME Audio"),
+      album
+    };
+    const artworkUrl = artworkHash
+      ? new URL("/api/artwork/" + encodeURIComponent(artworkHash), window.location.origin).href
+      : "";
 
-        if (!artworkHash) {
-          mediaSessionArtworkRequestId++;
-          mediaSessionArtworkPendingKey = "";
-          if (mediaSessionArtworkObjectUrl) URL.revokeObjectURL(mediaSessionArtworkObjectUrl);
-          mediaSessionArtworkObjectUrl = "";
-          mediaSessionArtworkObjectUrlKey = "";
-        } else if (mediaSessionArtworkObjectUrlKey !== itemKey && mediaSessionArtworkPendingKey !== itemKey) {
-          mediaSessionArtworkPendingKey = itemKey;
-          const requestId = ++mediaSessionArtworkRequestId;
-          fetch(artworkUrl, { credentials: "same-origin", cache: "force-cache" })
-            .then(response => response.ok ? response.blob() : null)
-            .then(blob => {
-              if (!blob || !blob.size || (blob.type && !/^image\//i.test(blob.type))) {
-                throw new Error("Media Session artwork could not be loaded.");
-              }
-              if (requestId !== mediaSessionArtworkRequestId || mediaMetadataItemKey !== itemKey) return;
-              const nextUrl = URL.createObjectURL(blob);
-              const previousUrl = mediaSessionArtworkObjectUrl;
-              mediaSessionArtworkObjectUrl = nextUrl;
-              mediaSessionArtworkObjectUrlKey = itemKey;
-              mediaSessionArtworkPendingKey = "";
-              session.metadata = new MediaMetadata({
-                ...metadata,
-                artwork: [{ src: nextUrl, ...(blob.type ? { type: blob.type } : {}) }]
-              });
-              if (previousUrl && previousUrl !== nextUrl) URL.revokeObjectURL(previousUrl);
-            })
-            .catch(() => {
-              if (requestId === mediaSessionArtworkRequestId) mediaSessionArtworkPendingKey = "";
-            });
+    if (changed) {
+      try { window.FrameAudioAndroid?.updateMediaMetadata?.(metadata.title, metadata.artist, metadata.album, ""); } catch {}
+    }
+
+    if (session) {
+      try {
+        if (typeof MediaMetadata !== "undefined") {
+          const browserMetadata = { ...metadata };
+          if (artworkHash) {
+            browserMetadata.artwork = [{
+              src: mediaSessionArtworkObjectUrl && mediaSessionArtworkObjectUrlKey === itemKey
+                ? mediaSessionArtworkObjectUrl
+                : artworkUrl
+            }];
+          }
+          session.metadata = new MediaMetadata(browserMetadata);
         }
-      }
-      session.playbackState = audio.paused ? "paused" : "playing";
-      if (changed && typeof session.setPositionState === "function") {
-        session.setPositionState({});
-        lastMediaPositionUpdate = 0;
-      } else {
-        updateMediaPositionState(true);
-      }
-    } catch {
-      // Keep HTML5 playback working even when the platform rejects metadata.
+        session.playbackState = audio.paused ? "paused" : "playing";
+        if (changed && typeof session.setPositionState === "function") {
+          session.setPositionState({});
+          lastMediaPositionUpdate = 0;
+        }
+      } catch {}
+    }
+
+    if (!artworkHash) {
+      mediaSessionArtworkRequestId++;
+      mediaSessionArtworkPendingKey = "";
+      if (mediaSessionArtworkObjectUrl) URL.revokeObjectURL(mediaSessionArtworkObjectUrl);
+      mediaSessionArtworkObjectUrl = "";
+      mediaSessionArtworkObjectUrlKey = "";
+      return;
+    }
+
+    if (mediaSessionArtworkObjectUrlKey !== itemKey && mediaSessionArtworkPendingKey !== itemKey) {
+      mediaSessionArtworkPendingKey = itemKey;
+      const requestId = ++mediaSessionArtworkRequestId;
+      fetch(artworkUrl, { credentials: "same-origin", cache: "force-cache" })
+        .then(response => response.ok ? response.blob() : null)
+        .then(blob => {
+          if (!blob || !blob.size || (blob.type && !/^image\\//i.test(blob.type))) {
+            throw new Error("Media Session artwork could not be loaded.");
+          }
+          if (requestId !== mediaSessionArtworkRequestId || mediaMetadataItemKey !== itemKey) return;
+          const nextUrl = URL.createObjectURL(blob);
+          const previousUrl = mediaSessionArtworkObjectUrl;
+          mediaSessionArtworkObjectUrl = nextUrl;
+          mediaSessionArtworkObjectUrlKey = itemKey;
+          mediaSessionArtworkPendingKey = "";
+          if (session && typeof MediaMetadata !== "undefined") {
+            session.metadata = new MediaMetadata({
+              ...metadata,
+              artwork: [{ src: nextUrl, ...(blob.type ? { type: blob.type } : {}) }]
+            });
+          }
+          publishNativeMediaMetadata(metadata.title, metadata.artist, metadata.album, blob, itemKey);
+          if (previousUrl && previousUrl !== nextUrl) URL.revokeObjectURL(previousUrl);
+        })
+        .catch(() => {
+          if (requestId === mediaSessionArtworkRequestId) mediaSessionArtworkPendingKey = "";
+        });
     }
   }
 
@@ -2559,6 +2645,63 @@ export function initLibraryUI(options = {}) {
         // Unsupported actions are omitted individually; supported actions remain active.
       }
     }
+  }
+
+  function handleAndroidBack() {
+    const openDialogs = [...document.querySelectorAll('dialog[open]')];
+    if (openDialogs.length) {
+      const dialog = openDialogs[openDialogs.length - 1];
+      try { dialog.close(); } catch { dialog.removeAttribute("open"); }
+      if (dialog.id === "playlist-picker-dialog") state.playlistDialogItem = null;
+      return true;
+    }
+
+    if (document.body.classList.contains("mobile-sidebar-expanded")
+        || document.body.classList.contains("mobile-sidebar-closing")) {
+      options.closeMobileNavigation?.();
+      return true;
+    }
+
+    const queuePanel = $("#player-queue-panel");
+    if (queuePanel && !queuePanel.hidden) {
+      setPlayerQueueOpen(false, true);
+      return true;
+    }
+
+    if (state.view === "now-playing") {
+      closeNowPlaying();
+      return true;
+    }
+    if (state.view === "album-detail") {
+      state.view = "albums";
+      renderAlbums();
+      animateLibraryContent();
+      return true;
+    }
+    if (state.view === "show-detail") {
+      state.view = "shows";
+      state.selectedShowId = "";
+      renderShows();
+      animateLibraryContent();
+      return true;
+    }
+    if (state.view === "folders" && state.selectedFolder) {
+      state.selectedFolder = null;
+      renderFolders();
+      animateLibraryContent();
+      return true;
+    }
+    if (state.view === "playlists" && state.selectedPlaylistId) {
+      state.selectedPlaylistId = "";
+      renderPlaylists();
+      animateLibraryContent();
+      return true;
+    }
+    if (state.view !== "music") {
+      void showView("music");
+      return true;
+    }
+    return false;
   }
 
   function timeline() {
@@ -3126,7 +3269,7 @@ export function initLibraryUI(options = {}) {
   audio.addEventListener("durationchange",()=>updateMediaPositionState(true));
   audio.addEventListener("seeked",()=>{updateMediaPositionState(true);savePlaybackPosition(true);});
   audio.addEventListener("ratechange",()=>{updateMediaPositionState(true);savePlaybackQueueState();});
-  audio.addEventListener("timeupdate",()=>{timeline();syncLyricsHighlight();maybePreloadNextItem();savePlaybackPosition(false);});
+  audio.addEventListener("timeupdate",()=>{timeline();syncLyricsHighlight();maybePreloadNextItem();savePlaybackPosition(false);syncAndroidMediaPlaybackState();});
   audio.addEventListener("ended",()=>{
     accountTime();persistSession(true);saveProgress(true);state.session=null;
     if(state.playMode==="repeat-one"){
@@ -3347,5 +3490,5 @@ export function initLibraryUI(options = {}) {
   loadUserPlaylists();
   loadPlayerPreferences();updatePlayerModeButton();updateShuffleButton();
   setDock(null);void showView("music");
-  return {showView,refresh,load};
+  return {showView,refresh,load,handleAndroidBack};
 }
