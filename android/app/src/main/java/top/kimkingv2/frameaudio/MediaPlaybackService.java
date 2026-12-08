@@ -219,23 +219,40 @@ public final class MediaPlaybackService extends Service {
     }
 
     private void applyMetadata(String nextTitle, String nextArtist, String nextAlbum, String artworkDataUrl) {
-        title = nonEmpty(nextTitle, "未命名音訊");
-        artist = nonEmpty(nextArtist, "FRAME Audio");
-        album = nonEmpty(nextAlbum, "FRAME Audio");
+        String normalizedTitle = nonEmpty(nextTitle, "未命名音訊");
+        String normalizedArtist = nonEmpty(nextArtist, "FRAME Audio");
+        String normalizedAlbum = nonEmpty(nextAlbum, "FRAME Audio");
+        boolean trackChanged = !title.equals(normalizedTitle)
+                || !artist.equals(normalizedArtist)
+                || !album.equals(normalizedAlbum);
+
+        title = normalizedTitle;
+        artist = normalizedArtist;
+        album = normalizedAlbum;
+        if (trackChanged) {
+            positionMs = 0L;
+            durationMs = 0L;
+        }
 
         Bitmap nextArtwork = decodeArtwork(artworkDataUrl);
         if (nextArtwork != null) {
-            if (artwork != null && artwork != nextArtwork && !artwork.isRecycled()) {
-                artwork.recycle();
-            }
+            // Let the old bitmap be reclaimed after MediaSession has received
+            // the new metadata; do not recycle it while System UI may still
+            // be parceling the previous metadata.
             artwork = nextArtwork;
         } else if (artworkDataUrl != null && artworkDataUrl.isEmpty()) {
-            if (artwork != null && !artwork.isRecycled()) {
-                artwork.recycle();
-            }
             artwork = null;
         }
 
+        publishSessionMetadata();
+        updateSessionPlaybackState();
+        refreshNotification();
+    }
+
+    private void publishSessionMetadata() {
+        if (mediaSession == null) {
+            return;
+        }
         MediaMetadata.Builder metadata = new MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, title)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
@@ -246,15 +263,17 @@ public final class MediaPlaybackService extends Service {
             metadata.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, artwork);
         }
         mediaSession.setMetadata(metadata.build());
-        updateSessionPlaybackState();
-        refreshNotification();
     }
 
     private void applyPlaybackState(String state, double positionSeconds, double durationSeconds, double rate) {
         boolean wasPlaying = playing;
         playing = "playing".equalsIgnoreCase(state) || "buffering".equalsIgnoreCase(state);
         positionMs = toMilliseconds(positionSeconds);
-        durationMs = toMilliseconds(durationSeconds);
+        long nextDurationMs = toMilliseconds(durationSeconds);
+        if (nextDurationMs != durationMs) {
+            durationMs = nextDurationMs;
+            publishSessionMetadata();
+        }
         playbackRate = rate > 0.0 && rate <= 4.0 ? (float) rate : 1.0f;
 
         if (wasPlaying != playing) {
@@ -370,7 +389,9 @@ public final class MediaPlaybackService extends Service {
     }
 
     private Bitmap decodeArtwork(String dataUrl) {
-        if (dataUrl == null || dataUrl.isEmpty()) {
+        // The Web layer sends a thumbnail no larger than 512px. Bound the
+        // encoded payload as a second line of defence against oversized input.
+        if (dataUrl == null || dataUrl.isEmpty() || dataUrl.length() > 6_000_000) {
             return null;
         }
         int comma = dataUrl.indexOf(',');
