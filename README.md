@@ -48,7 +48,7 @@ FRAME Audio 是以 VPS Alist 為音訊來源的私人音訊平台，包含 **Mus
 ## 專案結構
 
 - `pages/`：Cloudflare Pages 靜態網站。
-- `pages/assets/brand/frame-audio-mark.svg`：FRAME Audio 唯一 Web 品牌標誌，側欄、首頁主視覺與瀏覽器 favicon 均直接引用同一份 SVG；Android launcher／通知圖示使用同構的原生 Vector Drawable。
+- `pages/assets/brand/frame-audio-mark.svg`：FRAME Audio 唯一品牌標誌，以黑色圓角底與六根紫色音柱構成；Web 側欄、首頁主視覺、瀏覽器 favicon 共用同一份 SVG，Android launcher／通知圖示使用同構的原生 Vector Drawable。
 - `functions/`：Cloudflare Pages Functions，同源 API。
 - `migrations/`：D1 資料表結構。
 - `indexer/`：獨立的 Mac 本機唯讀索引器原型。
@@ -72,7 +72,7 @@ FRAME Audio 是以 VPS Alist 為音訊來源的私人音訊平台，包含 **Mus
 ## Android App
 
 - Android 工程位於 `android/`，以 WebView 載入正式 Web 版，不複製曲庫或音訊到 App。
-- Android launcher 與 Web 使用同一套 F 字形／音柱標誌；Android 使用原生 Vector Drawable，Web 使用 SVG。
+- Android launcher 與 Web 使用同一套黑底六根紫色音柱標誌；Android 使用原生 Vector Drawable，Web 使用 SVG。
 - Cloudflare Access 登入仍由 WebView 處理，Cookie 保存在 App 的 WebView 儲存區。
 - GitHub Actions 的 **Android APK** 工作流程會建立 Debug APK，Artifact 名稱為 `frame-audio-android-debug-apk`，保留 14 天。
 - Android 原生 `MediaPlaybackService` 已接入 Foreground Service／MediaSession，提供鎖屏與通知欄媒體資訊及播放控制；Android 返回鍵依網站 UI 層級返回，Music 根層可退到桌面並保留背景播放。 從 Android 最近使用清單滑除 App 時會清除媒體服務與通知。音訊仍由 WebView HTML5 Audio 播放，尚無離線曲庫；系統媒體控制與背景播放仍待實機驗收。建置與限制見 [android/README.md](android/README.md)。
