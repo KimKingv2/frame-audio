@@ -7,7 +7,7 @@
 - 啟動後載入 https://frame-audio.pages.dev/。
 - 沿用 Cloudflare Access 登入頁，並由 Android WebView CookieManager 保存登入 Cookie。
 - 啟用 JavaScript、DOM Storage 與網頁音訊播放，保留原本的網站 UI、曲庫、掃描及播放邏輯。
-- Launcher 與通知列使用同一套 F 字形／四根音柱品牌圖形，以銀紫層次繪製在深紫漸層底；Web 側欄、首頁主視覺與 favicon 則直接共用同一份 SVG，保持跨平台一致。
+- Launcher 使用黑色圓角底與六根紫色音柱圖形，對齊 Web 側欄、首頁主視覺與 favicon 共用的 SVG 品牌標誌；通知列以相同六根音柱輪廓使用 Android 要求的單色白色版本。
 - 關閉 Android WebView 的預設焦點裝飾，並只在 FRAME Audio 網站頁面停用觸控藍色高亮與觸控後的非鍵盤焦點外框；鍵盤導覽的 `:focus-visible` 提示保留。
 - Android 返回鍵改由網站 UI 層級處理：先關閉對話框、手機導覽抽屜與播放佇列，再收起正在播放詳情、返回專輯／節目／資料夾／歌單上一層；其他主區域返回 Music。位於 Music 最上層時將 App 收到桌面，不呼叫 `finish()`，讓 WebView 與背景播放服務繼續存活。Cloudflare Access 等外部登入頁仍保留一般網頁歷史返回。網頁影片全螢幕可用返回鍵退出。
 - 支援網頁檔案選擇器與 HTTPS 下載，下載交由 Android Download Manager 處理。
