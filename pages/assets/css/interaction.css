@@ -1360,3 +1360,47 @@ body.is-now-playing .dock{
   from{transform:translate3d(var(--marquee-start,100%),0,0)}
   to{transform:translate3d(calc(-1 * var(--marquee-end,100%)),0,0)}
 }
+
+
+/* FRAME Audio identity: one mark shared by sidebar, hero and browser tab. */
+.brand .mark-image{
+  display:block;
+  flex:0 0 34px;
+  width:34px;
+  height:34px;
+  border-radius:10px;
+  object-fit:contain;
+  box-shadow:0 4px 16px rgba(112,78,151,.18);
+}
+.brand .brand-name{
+  color:#bcb1b7;
+  font-weight:650;
+  letter-spacing:.11em;
+}
+.brand .brand-name b{
+  color:#c1a0dd!important;
+  font-weight:720;
+  letter-spacing:.02em;
+}
+.hero .disc{
+  width:clamp(150px,18vw,190px)!important;
+  height:auto!important;
+  aspect-ratio:1;
+  border-radius:0!important;
+  background:url("/assets/brand/frame-audio-mark.svg?v=20261208-brand1") center/contain no-repeat!important;
+  box-shadow:none!important;
+  transform:rotate(-5deg);
+  opacity:.88;
+}
+.hero .disc::after{
+  display:none!important;
+  content:none!important;
+}
+@media(max-width:760px){
+  .brand .mark-image{width:31px;height:31px;flex-basis:31px}
+  .hero .disc{
+    right:-55px!important;
+    width:158px!important;
+    opacity:.3;
+  }
+}
