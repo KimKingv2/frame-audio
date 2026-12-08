@@ -72,6 +72,8 @@ public final class MainActivity extends Activity {
         webView = new WebView(this);
         webView.setBackgroundColor(COLOR_BACKGROUND);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        // Remove Android's default focus decoration around the WebView surface.
+        webView.setDefaultFocusHighlightEnabled(false);
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         root.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -179,6 +181,7 @@ public final class MainActivity extends Activity {
                 progressBar.setProgress(100);
                 progressBar.setVisibility(View.GONE);
                 offlinePanel.setVisibility(View.GONE);
+                suppressTouchHighlight(view, url);
                 CookieManager.getInstance().flush();
             }
 
@@ -253,6 +256,41 @@ public final class MainActivity extends Activity {
         webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) ->
                 startDownload(url, userAgent, contentDisposition, mimeType)
         );
+    }
+
+    private void suppressTouchHighlight(WebView view, String url) {
+        Uri pageUri = Uri.parse(url);
+        Uri appUri = Uri.parse(BuildConfig.WEB_APP_URL);
+        String pageHost = pageUri.getHost();
+        String appHost = appUri.getHost();
+
+        // Apply the touch styling only to FRAME Audio, never to external pages.
+        if (!"https".equalsIgnoreCase(pageUri.getScheme())
+                || pageHost == null
+                || appHost == null
+                || !pageHost.equalsIgnoreCase(appHost)) {
+            return;
+        }
+
+        String script =
+                "(function() {" +
+                "  var id = 'frame-audio-android-touch-feedback';" +
+                "  var style = document.getElementById(id);" +
+                "  if (!style) {" +
+                "    style = document.createElement('style');" +
+                "    style.id = id;" +
+                "    (document.head || document.documentElement).appendChild(style);" +
+                "  }" +
+                "  style.textContent = " +
+                "    'html, body, *, *::before, *::after {' +" +
+                "    '-webkit-tap-highlight-color: transparent !important;' +" +
+                "    '}' +" +
+                "    '*:focus:not(:focus-visible) {' +" +
+                "    'outline: none !important;' +" +
+                "    '}';" +
+                "})();";
+
+        view.evaluateJavascript(script, null);
     }
 
     private boolean handleNavigation(Uri uri) {
