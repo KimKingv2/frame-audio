@@ -63,11 +63,12 @@ assert.match(worker, /request\.mode === "navigate"/);
 assert.match(worker, /url\.pathname\.startsWith\("\/assets\/"\)/);
 assert.match(worker, /response\.type === "basic"/);
 
-const apiExclusion = worker.indexOf('if (/^\\/api(?:\\/|$)/.test(url.pathname)) return;');
-const rangeExclusion = worker.indexOf('if (request.headers.has("range")) return;');
-const staticMatcher = worker.indexOf("function isCacheableStaticAsset");
-assert.ok(apiExclusion >= 0 && rangeExclusion >= 0 && staticMatcher >= 0, "API, Range and static-resource guards are required.");
-assert.ok(apiExclusion < staticMatcher && rangeExclusion < staticMatcher, "Network-only guards must run before static caching.");
+const fetchHandler = worker.indexOf('self.addEventListener("fetch"');
+const apiExclusion = worker.indexOf('if (/^\\/api(?:\\/|$)/.test(url.pathname)) return;', fetchHandler);
+const rangeExclusion = worker.indexOf('if (request.headers.has("range")) return;', fetchHandler);
+const staticDispatch = worker.indexOf("if (isCacheableStaticAsset(url))", fetchHandler);
+assert.ok(fetchHandler >= 0 && apiExclusion >= 0 && rangeExclusion >= 0 && staticDispatch >= 0, "API, Range and static-resource guards are required.");
+assert.ok(apiExclusion < staticDispatch && rangeExclusion < staticDispatch, "Network-only guards must run before static caching.");
 
 console.log("PWA static validation passed.");
 console.log("Manifest, 192/512 PNG icons, app-shell precache, safe-area rules and API/Range cache exclusions are valid.");
