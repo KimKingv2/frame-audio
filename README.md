@@ -75,7 +75,7 @@ FRAME Audio 是以 VPS Alist 為音訊來源的私人音訊平台，包含 **Mus
 - Android launcher 與 Web 使用同一套 F 字形／音柱標誌；Android 使用原生 Vector Drawable，Web 使用 SVG。
 - Cloudflare Access 登入仍由 WebView 處理，Cookie 保存在 App 的 WebView 儲存區。
 - GitHub Actions 的 **Android APK** 工作流程會建立 Debug APK，Artifact 名稱為 `frame-audio-android-debug-apk`，保留 14 天。
-- 目前是 WebView 外殼，尚無原生 Foreground Service、MediaSession 鎖定畫面控制或離線播放；這些不應視為已支援功能。建置與限制見 [android/README.md](android/README.md)。
+- Android 原生 `MediaPlaybackService` 已接入 Foreground Service／MediaSession，提供鎖屏與通知欄媒體資訊及播放控制；Android 返回鍵依網站 UI 層級返回，Music 根層可退到桌面並保留背景播放。音訊仍由 WebView HTML5 Audio 播放，尚無離線曲庫；系統媒體控制與背景播放仍待實機驗收。建置與限制見 [android/README.md](android/README.md)。
 
 ## 播放延遲診斷
 
