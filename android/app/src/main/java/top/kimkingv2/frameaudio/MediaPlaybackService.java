@@ -1,0 +1,428 @@
+package top.kimkingv2.frameaudio;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Base64;
+
+import android.media.MediaMetadata;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
+
+public final class MediaPlaybackService extends Service {
+    private static final String CHANNEL_ID = "frame_audio_playback";
+    private static final int NOTIFICATION_ID = 7401;
+
+    private static final String ACTION_METADATA = "top.kimkingv2.frameaudio.action.METADATA";
+    private static final String ACTION_STATE = "top.kimkingv2.frameaudio.action.STATE";
+    private static final String ACTION_PLAY = "top.kimkingv2.frameaudio.action.PLAY";
+    private static final String ACTION_PAUSE = "top.kimkingv2.frameaudio.action.PAUSE";
+    private static final String ACTION_TOGGLE = "top.kimkingv2.frameaudio.action.TOGGLE";
+    private static final String ACTION_NEXT = "top.kimkingv2.frameaudio.action.NEXT";
+    private static final String ACTION_PREVIOUS = "top.kimkingv2.frameaudio.action.PREVIOUS";
+    private static final String ACTION_STOP = "top.kimkingv2.frameaudio.action.STOP";
+
+    private static final String EXTRA_TITLE = "title";
+    private static final String EXTRA_ARTIST = "artist";
+    private static final String EXTRA_ALBUM = "album";
+    private static final String EXTRA_ARTWORK = "artwork";
+    private static final String EXTRA_STATE = "state";
+    private static final String EXTRA_POSITION = "position";
+    private static final String EXTRA_DURATION = "duration";
+    private static final String EXTRA_RATE = "rate";
+
+    private static volatile MediaPlaybackService instance;
+
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private MediaSession mediaSession;
+    private NotificationManager notificationManager;
+
+    private String title = "FRAME Audio";
+    private String artist = "音訊播放器";
+    private String album = "FRAME Audio";
+    private Bitmap artwork;
+    private boolean playing;
+    private long positionMs;
+    private long durationMs;
+    private float playbackRate = 1.0f;
+
+    public static void publishMetadata(
+            Context context,
+            String title,
+            String artist,
+            String album,
+            String artworkDataUrl
+    ) {
+        MediaPlaybackService active = instance;
+        if (active != null) {
+            active.mainHandler.post(() -> {
+                if (instance == active) {
+                    active.applyMetadata(title, artist, album, artworkDataUrl);
+                }
+            });
+            return;
+        }
+
+        Intent intent = new Intent(context, MediaPlaybackService.class)
+                .setAction(ACTION_METADATA)
+                .putExtra(EXTRA_TITLE, title)
+                .putExtra(EXTRA_ARTIST, artist)
+                .putExtra(EXTRA_ALBUM, album)
+                .putExtra(EXTRA_ARTWORK, artworkDataUrl);
+        startServiceCompat(context, intent);
+    }
+
+    public static void publishPlaybackState(
+            Context context,
+            String state,
+            double positionSeconds,
+            double durationSeconds,
+            double rate
+    ) {
+        if ("none".equalsIgnoreCase(state)) {
+            clear(context);
+            return;
+        }
+
+        MediaPlaybackService active = instance;
+        if (active != null) {
+            active.mainHandler.post(() -> {
+                if (instance == active) {
+                    active.applyPlaybackState(state, positionSeconds, durationSeconds, rate);
+                }
+            });
+            return;
+        }
+
+        Intent intent = new Intent(context, MediaPlaybackService.class)
+                .setAction(ACTION_STATE)
+                .putExtra(EXTRA_STATE, state)
+                .putExtra(EXTRA_POSITION, positionSeconds)
+                .putExtra(EXTRA_DURATION, durationSeconds)
+                .putExtra(EXTRA_RATE, rate);
+        startServiceCompat(context, intent);
+    }
+
+    public static void clear(Context context) {
+        context.getApplicationContext().stopService(
+                new Intent(context.getApplicationContext(), MediaPlaybackService.class)
+        );
+    }
+
+    private static void startServiceCompat(Context context, Intent intent) {
+        Context appContext = context.getApplicationContext();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            appContext.startForegroundService(intent);
+        } else {
+            appContext.startService(intent);
+        }
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        instance = this;
+        notificationManager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        createNotificationChannel();
+
+        mediaSession = new MediaSession(this, "FRAME Audio");
+        mediaSession.setFlags(
+                MediaSession.FLAG_HANDLES_MEDIA_BUTTONS
+                        | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS
+        );
+        mediaSession.setSessionActivity(createContentIntent());
+        mediaSession.setCallback(new MediaSession.Callback() {
+            @Override
+            public void onPlay() {
+                dispatchCommand("play", 0L);
+            }
+
+            @Override
+            public void onPause() {
+                dispatchCommand("pause", 0L);
+            }
+
+            @Override
+            public void onSkipToNext() {
+                dispatchCommand("next", 0L);
+            }
+
+            @Override
+            public void onSkipToPrevious() {
+                dispatchCommand("previous", 0L);
+            }
+
+            @Override
+            public void onSeekTo(long position) {
+                dispatchCommand("seek", position);
+            }
+
+            @Override
+            public void onStop() {
+                dispatchCommand("stop", 0L);
+            }
+        });
+        mediaSession.setActive(true);
+        updateSessionPlaybackState();
+
+        startForegroundCompat(buildNotification());
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent == null) {
+            return START_NOT_STICKY;
+        }
+
+        String action = intent.getAction();
+        if (ACTION_METADATA.equals(action)) {
+            applyMetadata(
+                    intent.getStringExtra(EXTRA_TITLE),
+                    intent.getStringExtra(EXTRA_ARTIST),
+                    intent.getStringExtra(EXTRA_ALBUM),
+                    intent.getStringExtra(EXTRA_ARTWORK)
+            );
+        } else if (ACTION_STATE.equals(action)) {
+            applyPlaybackState(
+                    intent.getStringExtra(EXTRA_STATE),
+                    intent.getDoubleExtra(EXTRA_POSITION, 0.0),
+                    intent.getDoubleExtra(EXTRA_DURATION, 0.0),
+                    intent.getDoubleExtra(EXTRA_RATE, 1.0)
+            );
+        } else if (ACTION_PLAY.equals(action)) {
+            dispatchCommand("play", 0L);
+        } else if (ACTION_PAUSE.equals(action)) {
+            dispatchCommand("pause", 0L);
+        } else if (ACTION_TOGGLE.equals(action)) {
+            dispatchCommand(playing ? "pause" : "play", 0L);
+        } else if (ACTION_NEXT.equals(action)) {
+            dispatchCommand("next", 0L);
+        } else if (ACTION_PREVIOUS.equals(action)) {
+            dispatchCommand("previous", 0L);
+        } else if (ACTION_STOP.equals(action)) {
+            dispatchCommand("stop", 0L);
+        }
+
+        return START_NOT_STICKY;
+    }
+
+    private void applyMetadata(String nextTitle, String nextArtist, String nextAlbum, String artworkDataUrl) {
+        title = nonEmpty(nextTitle, "未命名音訊");
+        artist = nonEmpty(nextArtist, "FRAME Audio");
+        album = nonEmpty(nextAlbum, "FRAME Audio");
+
+        Bitmap nextArtwork = decodeArtwork(artworkDataUrl);
+        if (nextArtwork != null) {
+            if (artwork != null && artwork != nextArtwork && !artwork.isRecycled()) {
+                artwork.recycle();
+            }
+            artwork = nextArtwork;
+        } else if (artworkDataUrl != null && artworkDataUrl.isEmpty()) {
+            if (artwork != null && !artwork.isRecycled()) {
+                artwork.recycle();
+            }
+            artwork = null;
+        }
+
+        MediaMetadata.Builder metadata = new MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
+                .putString(MediaMetadata.METADATA_KEY_ALBUM, album)
+                .putLong(MediaMetadata.METADATA_KEY_DURATION, durationMs);
+        if (artwork != null && !artwork.isRecycled()) {
+            metadata.putBitmap(MediaMetadata.METADATA_KEY_ART, artwork);
+            metadata.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, artwork);
+        }
+        mediaSession.setMetadata(metadata.build());
+        updateSessionPlaybackState();
+        refreshNotification();
+    }
+
+    private void applyPlaybackState(String state, double positionSeconds, double durationSeconds, double rate) {
+        boolean wasPlaying = playing;
+        playing = "playing".equalsIgnoreCase(state) || "buffering".equalsIgnoreCase(state);
+        positionMs = toMilliseconds(positionSeconds);
+        durationMs = toMilliseconds(durationSeconds);
+        playbackRate = rate > 0.0 && rate <= 4.0 ? (float) rate : 1.0f;
+
+        if (wasPlaying != playing) {
+            refreshNotification();
+        }
+        updateSessionPlaybackState();
+    }
+
+    private void updateSessionPlaybackState() {
+        if (mediaSession == null) {
+            return;
+        }
+
+        long actions = PlaybackState.ACTION_PLAY
+                | PlaybackState.ACTION_PAUSE
+                | PlaybackState.ACTION_PLAY_PAUSE
+                | PlaybackState.ACTION_SKIP_TO_NEXT
+                | PlaybackState.ACTION_SKIP_TO_PREVIOUS
+                | PlaybackState.ACTION_SEEK_TO
+                | PlaybackState.ACTION_STOP;
+
+        int state = playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED;
+        float speed = playing ? playbackRate : 0.0f;
+        PlaybackState playbackState = new PlaybackState.Builder()
+                .setActions(actions)
+                .setState(state, positionMs, speed, SystemClock.elapsedRealtime())
+                .build();
+        mediaSession.setPlaybackState(playbackState);
+    }
+
+    private void refreshNotification() {
+        if (notificationManager != null && mediaSession != null) {
+            notificationManager.notify(NOTIFICATION_ID, buildNotification());
+        }
+    }
+
+    private Notification buildNotification() {
+        PendingIntent contentIntent = createContentIntent();
+        Notification.Builder builder = new Notification.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_frame_audio)
+                .setContentTitle(title)
+                .setContentText(artist)
+                .setSubText("FRAME Audio")
+                .setCategory(Notification.CATEGORY_TRANSPORT)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setShowWhen(false)
+                .setContentIntent(contentIntent)
+                .setDeleteIntent(actionIntent(ACTION_STOP, 9006));
+
+        builder.addAction(new Notification.Action.Builder(
+                android.R.drawable.ic_media_previous, "上一首",
+                actionIntent(ACTION_PREVIOUS, 9001)
+        ).build());
+        builder.addAction(new Notification.Action.Builder(
+                playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
+                playing ? "暫停" : "播放",
+                actionIntent(ACTION_TOGGLE, 9002)
+        ).build());
+        builder.addAction(new Notification.Action.Builder(
+                android.R.drawable.ic_media_next, "下一首",
+                actionIntent(ACTION_NEXT, 9003)
+        ).build());
+
+        builder.setStyle(new Notification.MediaStyle()
+                .setMediaSession(mediaSession.getSessionToken())
+                .setShowActionsInCompactView(0, 1, 2));
+
+        return builder.build();
+    }
+
+    private PendingIntent createContentIntent() {
+        Intent intent = new Intent(this, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        return PendingIntent.getActivity(
+                this, 9000, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+    }
+
+    private PendingIntent actionIntent(String action, int requestCode) {
+        Intent intent = new Intent(this, MediaPlaybackService.class).setAction(action);
+        return PendingIntent.getService(
+                this, requestCode, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || notificationManager == null) {
+            return;
+        }
+        NotificationChannel channel = new NotificationChannel(
+                CHANNEL_ID, "FRAME Audio 播放控制", NotificationManager.IMPORTANCE_LOW
+        );
+        channel.setDescription("顯示目前播放內容與媒體控制");
+        channel.setShowBadge(false);
+        channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        notificationManager.createNotificationChannel(channel);
+    }
+
+    private void startForegroundCompat(Notification notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            );
+        } else {
+            startForeground(NOTIFICATION_ID, notification);
+        }
+    }
+
+    private Bitmap decodeArtwork(String dataUrl) {
+        if (dataUrl == null || dataUrl.isEmpty()) {
+            return null;
+        }
+        int comma = dataUrl.indexOf(',');
+        if (comma < 0 || comma >= dataUrl.length() - 1) {
+            return null;
+        }
+        try {
+            byte[] bytes = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT);
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
+    private void dispatchCommand(String action, long positionMs) {
+        MainActivity.dispatchMediaCommandFromService(action, positionMs);
+    }
+
+    private static String nonEmpty(String value, String fallback) {
+        return value == null || value.trim().isEmpty() ? fallback : value.trim();
+    }
+
+    private static long toMilliseconds(double seconds) {
+        if (Double.isNaN(seconds) || Double.isInfinite(seconds) || seconds <= 0.0) {
+            return 0L;
+        }
+        return Math.min((long) (seconds * 1000.0), 7L * 24L * 60L * 60L * 1000L);
+    }
+
+    @Override
+    public void onDestroy() {
+        if (mediaSession != null) {
+            mediaSession.setActive(false);
+            mediaSession.release();
+            mediaSession = null;
+        }
+        if (artwork != null && !artwork.isRecycled()) {
+            artwork.recycle();
+            artwork = null;
+        }
+        if (notificationManager != null) {
+            notificationManager.cancel(NOTIFICATION_ID);
+        }
+        if (instance == this) {
+            instance = null;
+        }
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+}
