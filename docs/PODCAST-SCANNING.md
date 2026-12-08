@@ -25,7 +25,7 @@ The show title comes from the immediate folder name. Episode title, episode/seas
 - Dedicated Podcast scan action and checkpoint namespace.
 - D1 tables `podcast_shows` and `podcast_episodes`.
 - Independent retry queue using `podcast_scan_`, `podcast_retry_` and `podcast_retry_done_`.
-- Up to 10,000 entries / changed episodes / completed folders per batch, with a resumable D1 cursor and an unchanged 7,500-second safety limit.
+- Up to 10,000 entries / changed episodes / completed folders per batch, with a resumable D1 cursor and an 20,000-second safety limit.
 - Bounded browser Range reads from the VPS Alist file URL and R2 artwork de-duplication.
 - Unchanged episodes are skipped using full path, file size and modification timestamp.
 - Partial scans and missing source files never delete existing Podcast records.

@@ -11,7 +11,7 @@ const MAX_FILE_ATTEMPTS = 20;
 const MAX_INDEXED_PER_BATCH = 10000;
 const MAX_ENTRIES_PER_BATCH = 10000;
 const MAX_FOLDERS_PER_BATCH = 10000;
-const MAX_BATCH_DURATION_MS = 7500000;
+const MAX_BATCH_DURATION_MS = 20000000;
 
 function normalizePath(value) {
   const path = String(value || "").trim();
