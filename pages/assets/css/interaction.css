@@ -1338,3 +1338,37 @@ body.is-now-playing .dock{
 @media(prefers-reduced-motion:reduce){
   .dock .now-copy .is-marquee{animation-duration:16s}
 }
+
+
+/* Dock metadata marquee: full-width ticker, right-to-left with no ellipsis or bounce-back. */
+.dock .now-copy > #player-title,
+.dock .now-copy > #player-subtitle{
+  overflow:hidden!important;
+  text-overflow:clip!important;
+  white-space:nowrap!important;
+}
+.dock .now-copy > #player-title > .dock-marquee-track,
+.dock .now-copy > #player-subtitle > .dock-marquee-track{
+  display:inline-block;
+  width:max-content;
+  max-width:none!important;
+  overflow:visible;
+  white-space:nowrap!important;
+  text-overflow:clip!important;
+  transform:translate3d(0,0,0);
+  will-change:transform;
+}
+.dock .now-copy > #player-title > .dock-marquee-track.is-marquee,
+.dock .now-copy > #player-subtitle > .dock-marquee-track.is-marquee{
+  animation:frame-dock-marquee var(--marquee-duration,10s) linear infinite!important;
+}
+.dock #player-title > .dock-marquee-track{
+  background-image:inherit!important;
+  background-clip:text!important;
+  -webkit-background-clip:text!important;
+  -webkit-text-fill-color:inherit!important;
+}
+@keyframes frame-dock-marquee{
+  from{transform:translate3d(var(--marquee-start,100%),0,0)}
+  to{transform:translate3d(calc(-1 * var(--marquee-end,100%)),0,0)}
+}
