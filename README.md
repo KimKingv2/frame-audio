@@ -48,7 +48,7 @@ FRAME Audio 是以 VPS Alist 為音訊來源的私人音訊平台，包含 **Mus
 ## 專案結構
 
 - `pages/`：Cloudflare Pages 靜態網站。
-- `pages/assets/brand/frame-audio-mark.svg`：FRAME Audio 共用品牌標誌，供側欄、首頁主視覺與瀏覽器分頁圖示使用。
+- `pages/assets/brand/frame-audio-mark.svg`：FRAME Audio 唯一 Web 品牌標誌，側欄、首頁主視覺與瀏覽器 favicon 均直接引用同一份 SVG；Android launcher／通知圖示使用同構的原生 Vector Drawable。
 - `functions/`：Cloudflare Pages Functions，同源 API。
 - `migrations/`：D1 資料表結構。
 - `indexer/`：獨立的 Mac 本機唯讀索引器原型。

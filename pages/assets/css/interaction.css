@@ -1382,25 +1382,27 @@ body.is-now-playing .dock{
   font-weight:720;
   letter-spacing:.02em;
 }
-.hero .disc{
-  width:clamp(150px,18vw,190px)!important;
+.hero .hero-logo{
+  position:absolute;
+  right:clamp(18px,7%,84px);
+  display:block;
+  width:clamp(150px,19vw,198px);
+  max-width:32%;
   height:auto!important;
   aspect-ratio:1;
-  border-radius:0!important;
-  background:url("/assets/brand/frame-audio-mark.svg?v=20261208-brand1") center/contain no-repeat!important;
-  box-shadow:none!important;
-  transform:rotate(-5deg);
-  opacity:.88;
-}
-.hero .disc::after{
-  display:none!important;
-  content:none!important;
+  object-fit:contain;
+  opacity:.96;
+  transform:none;
+  filter:drop-shadow(0 16px 30px rgba(8,5,15,.22));
+  pointer-events:none;
+  user-select:none;
 }
 @media(max-width:760px){
   .brand .mark-image{width:31px;height:31px;flex-basis:31px}
-  .hero .disc{
-    right:-55px!important;
-    width:158px!important;
-    opacity:.3;
+  .hero .hero-logo{
+    right:-20px!important;
+    width:clamp(118px,34vw,146px);
+    max-width:45%;
+    opacity:.52;
   }
 }
