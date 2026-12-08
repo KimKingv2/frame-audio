@@ -1,7 +1,7 @@
 import { listOpenListDirectory, joinOpenListPath, formatBytes, probeOpenListAudioRange, getOpenListFileInfo, configureOpenListConnection, normalizeOpenListUrl, loginOpenList } from "./openlist-client.js?v=20261117-download-native1";
 import { inspectAudioMetadata } from "./metadata-inspector.js?v=20261117-download-native1";
 import { runPodcastBatch, indexPodcastEpisode } from "./podcast-scanner.js?v=20261208-scan-limit-10000";
-import { initLibraryUI } from "./library-ui.js?v=20261117-nav-context1";
+import { initLibraryUI } from "./library-ui.js?v=20261208-android-media-session1";
 
 const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape|dsf|dff)$/i;
 (() => {
@@ -2215,6 +2215,9 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
       return data;
     }
   });
+
+  // Native Android Back asks the SPA to close the topmost UI layer first.
+  window.frameAudioHandleAndroidBack = () => libraryUI?.handleAndroidBack?.() === true;
 
   showView("music");
   setResult("Cloudflare Access 已驗證，正在恢復上次保存的活動來源……");
