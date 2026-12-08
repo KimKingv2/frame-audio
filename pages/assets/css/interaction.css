@@ -1298,3 +1298,43 @@ body.is-now-playing .dock{
   .dock #player-title{font-size:10px}
   .dock #player-subtitle{font-size:8px}
 }
+
+
+/* Dock metadata marquee: show the complete track title and artist without truncation. */
+.dock .now-copy{
+  display:flex!important;
+  flex:1 1 auto;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  gap:3px;
+  width:100%;
+  min-width:0;
+  overflow:hidden;
+  white-space:normal;
+}
+.dock .now-copy-separator{display:none!important}
+.dock #player-title,
+.dock #player-subtitle{
+  display:block;
+  flex:0 1 auto;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  line-height:1.3;
+}
+.dock .now-copy .is-marquee{
+  text-overflow:clip;
+  animation:frame-dock-marquee var(--marquee-duration,9s) ease-in-out .7s infinite alternate;
+  will-change:transform;
+}
+@keyframes frame-dock-marquee{
+  0%,12%{transform:translateX(0)}
+  88%,100%{transform:translateX(calc(-1 * var(--marquee-distance,0px)))}
+}
+@media(prefers-reduced-motion:reduce){
+  .dock .now-copy .is-marquee{animation-duration:16s}
+}
