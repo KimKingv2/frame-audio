@@ -605,7 +605,7 @@ public final class MainActivity extends Activity {
         webView.evaluateJavascript(script, null);
     }
 
-    private final class AndroidMediaBridge {
+    public final class AndroidMediaBridge {
         @JavascriptInterface
         public void updateMediaMetadata(String title, String artist, String album, String artworkDataUrl) {
             if (!isFrameAudioPage(currentPageUrl)) {
