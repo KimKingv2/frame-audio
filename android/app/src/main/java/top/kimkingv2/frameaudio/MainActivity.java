@@ -58,7 +58,7 @@ public final class MainActivity extends Activity {
     private int previousSystemUiVisibility;
     private volatile String currentPageUrl = "";
     private boolean backRequestPending;
-    private OnBackInvokedCallback backInvokedCallback;
+    private Object backInvokedCallback;
     private static volatile WeakReference<MainActivity> activeInstance = new WeakReference<>(null);
 
     @Override
@@ -69,11 +69,7 @@ public final class MainActivity extends Activity {
         configureSystemBars();
         configureWebView();
         if (Build.VERSION.SDK_INT >= 33) {
-            backInvokedCallback = this::handleBackPressed;
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                    OnBackInvokedDispatcher.PRIORITY_DEFAULT,
-                    backInvokedCallback
-            );
+            backInvokedCallback = Api33BackCallback.register(this);
         }
 
         boolean restored = savedInstanceState != null && webView.restoreState(savedInstanceState) != null;
@@ -651,7 +647,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (Build.VERSION.SDK_INT >= 33 && backInvokedCallback != null) {
-            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backInvokedCallback);
+            Api33BackCallback.unregister(this, backInvokedCallback);
             backInvokedCallback = null;
         }
         WeakReference<MainActivity> reference = activeInstance;
@@ -677,6 +673,23 @@ public final class MainActivity extends Activity {
             webView = null;
         }
         super.onDestroy();
+    }
+
+    private static final class Api33BackCallback {
+        static Object register(MainActivity activity) {
+            OnBackInvokedCallback callback = activity::handleBackPressed;
+            activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    callback
+            );
+            return callback;
+        }
+
+        static void unregister(MainActivity activity, Object callback) {
+            activity.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(
+                    (OnBackInvokedCallback) callback
+            );
+        }
     }
 
     private int dp(int value) {
