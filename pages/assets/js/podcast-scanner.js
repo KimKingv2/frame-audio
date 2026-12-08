@@ -8,9 +8,9 @@ import { inspectAudioMetadata } from "./metadata-inspector.js?v=20261116-provide
 
 const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape|dsf|dff)$/i;
 const MAX_FILE_ATTEMPTS = 20;
-const MAX_INDEXED_PER_BATCH = 500;
-const MAX_ENTRIES_PER_BATCH = 500;
-const MAX_FOLDERS_PER_BATCH = 500;
+const MAX_INDEXED_PER_BATCH = 10000;
+const MAX_ENTRIES_PER_BATCH = 10000;
+const MAX_FOLDERS_PER_BATCH = 10000;
 const MAX_BATCH_DURATION_MS = 7500000;
 
 function normalizePath(value) {
@@ -568,9 +568,9 @@ export async function runPodcastBatch({
     const elapsedMs = Date.now() - startedAt;
     if (state.completed) batch.stopReason = "Podcast 根目錄已完整遍歷";
     else if (shouldPause()) batch.stopReason = "使用者要求暫停";
-    else if (batch.indexed >= MAX_INDEXED_PER_BATCH) batch.stopReason = "達到每批新增／更新 500 集上限";
-    else if (batch.entries >= MAX_ENTRIES_PER_BATCH) batch.stopReason = "達到每批檢查 500 個項目上限";
-    else if (batch.foldersVisited >= MAX_FOLDERS_PER_BATCH) batch.stopReason = "達到每批完成 500 個資料夾上限";
+    else if (batch.indexed >= MAX_INDEXED_PER_BATCH) batch.stopReason = "達到每批新增／更新 " + MAX_INDEXED_PER_BATCH + " 集上限";
+    else if (batch.entries >= MAX_ENTRIES_PER_BATCH) batch.stopReason = "達到每批檢查 " + MAX_ENTRIES_PER_BATCH + " 個項目上限";
+    else if (batch.foldersVisited >= MAX_FOLDERS_PER_BATCH) batch.stopReason = "達到每批完成 " + MAX_FOLDERS_PER_BATCH + " 個資料夾上限";
     else if (elapsedMs >= MAX_BATCH_DURATION_MS) batch.stopReason = "達到單批安全時限";
     else batch.stopReason = "本批正常結束，仍有工作可續作";
     await saveScanState(key, state, log);
