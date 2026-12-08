@@ -1,0 +1,158 @@
+/* FRAME Audio PWA service worker.
+ * Cache the static application shell only. API, authentication, stream and
+ * Range requests always go directly to the network.
+ */
+const CACHE_NAME = "frame-audio-pwa-shell-v1";
+
+const CORE_ASSETS = [
+  "/",
+  "/manifest.webmanifest",
+  "/assets/brand/frame-audio-mark.svg?v=20261208-waveform1",
+  "/assets/icons/icon-192.png",
+  "/assets/icons/icon-512.png",
+  "/assets/css/metadata.css",
+  "/assets/css/library.css?v=20261117-podcast-cover-simple1",
+  "/assets/css/interaction.css?v=20261208-waveform1",
+  "/assets/css/pwa.css?v=20261208-pwa1",
+  "/assets/js/app.js?v=20261208-scan-time-limit-20000s",
+  "/assets/js/now-playing-marquee.js?v=20261208-dock-marquee2",
+  "/assets/js/pwa.js?v=20261208-pwa1",
+  "/assets/js/openlist-client.js?v=20261117-download-native1",
+  "/assets/js/metadata-inspector.js?v=20261117-download-native1",
+  "/assets/js/metadata-inspector.js?v=20261116-provider-module-singleton7",
+  "/assets/js/podcast-scanner.js?v=20261208-scan-time-limit-20000s",
+  "/assets/js/library-ui.js?v=20261208-android-media-session1",
+  "/assets/js/player-effects.js?v=20261111-sylt-ms1",
+  "/assets/js/catalog-cache.js?v=20261116-progress-phases1"
+];
+
+function isAppDocument(response, requestedUrl) {
+  if (!response || !response.ok) return false;
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.toLowerCase().includes("text/html")) return false;
+
+  const finalUrl = new URL(response.url || requestedUrl);
+  return finalUrl.origin === self.location.origin && finalUrl.pathname === "/";
+}
+
+function isCacheableStaticAsset(url) {
+  if (url.origin !== self.location.origin) return false;
+  if (url.pathname === "/manifest.webmanifest") return true;
+  if (!url.pathname.startsWith("/assets/")) return false;
+
+  return /\.(?:css|js|mjs|svg|png|webp|ico|woff2?|ttf)$/i.test(url.pathname);
+}
+
+async function preloadApplicationShell() {
+  const cache = await caches.open(CACHE_NAME);
+  const responses = await Promise.all(CORE_ASSETS.map(async (path) => {
+    const request = new Request(new URL(path, self.location.origin), {
+      method: "GET",
+      mode: "same-origin",
+      credentials: "same-origin",
+      cache: "reload"
+    });
+    const response = await fetch(request);
+
+    if (!response.ok) {
+      throw new Error("PWA shell resource failed: " + path + " (HTTP " + response.status + ")");
+    }
+
+    const finalUrl = new URL(response.url || request.url);
+    if (finalUrl.origin !== self.location.origin) {
+      throw new Error("PWA shell resource redirected outside the app origin: " + path);
+    }
+    if (path === "/" && !isAppDocument(response, request.url)) {
+      throw new Error("The root request did not return the FRAME Audio application shell. Access may need re-authentication.");
+    }
+    return { request, response };
+  }));
+
+  for (const item of responses) {
+    await cache.put(item.request, item.response.clone());
+  }
+}
+
+async function networkFirstNavigation(request) {
+  try {
+    const response = await fetch(request);
+    if (isAppDocument(response, request.url)) {
+      const cache = await caches.open(CACHE_NAME);
+      await cache.put("/", response.clone());
+    }
+    return response;
+  } catch {
+    const cache = await caches.open(CACHE_NAME);
+    const cachedShell = await cache.match("/");
+    if (cachedShell) return cachedShell;
+
+    return new Response(
+      "<!doctype html><html lang=\"zh-Hant\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>FRAME Audio</title><body style=\"margin:0;background:#15131d;color:#f0edf6;font:16px system-ui;padding:32px\"><h1>目前無法連線</h1><p>FRAME Audio 需要網路連線驗證 Access 並讀取曲庫。請恢復網路後重新開啟。</p></body></html>",
+      { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } }
+    );
+  }
+}
+
+async function staleWhileRevalidate(request, event) {
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(request);
+
+  const update = fetch(request).then(async (response) => {
+    if (response.ok && response.type === "basic") {
+      const finalUrl = new URL(response.url || request.url);
+      if (finalUrl.origin === self.location.origin) {
+        await cache.put(request, response.clone());
+      }
+    }
+    return response;
+  });
+
+  if (cached) {
+    event.waitUntil(update.catch(() => undefined));
+    return cached;
+  }
+
+  try {
+    return await update;
+  } catch {
+    return Response.error();
+  }
+}
+
+self.addEventListener("install", (event) => {
+  event.waitUntil((async () => {
+    await preloadApplicationShell();
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil((async () => {
+    const cacheNames = await caches.keys();
+    await Promise.all(cacheNames
+      .filter((name) => name.startsWith("frame-audio-pwa-shell-") && name !== CACHE_NAME)
+      .map((name) => caches.delete(name)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  if (request.headers.has("range")) return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Never cache private data, Access responses, artwork APIs or catalogue APIs.
+  if (/^\/api(?:\/|$)/.test(url.pathname)) return;
+
+  if (request.mode === "navigate") {
+    event.respondWith(networkFirstNavigation(request));
+    return;
+  }
+
+  if (isCacheableStaticAsset(url)) {
+    event.respondWith(staleWhileRevalidate(request, event));
+  }
+});

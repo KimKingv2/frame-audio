@@ -14,6 +14,14 @@
 - 不允許混合內容、檔案 URL 讀取或忽略 TLS 憑證錯誤；WebView 的相機、麥克風等網頁權限預設拒絕。
 - Android 原生 `MediaPlaybackService` 使用 Foreground Service 與 `MediaSession`，將 Web 播放器的歌曲／節目名稱、歌手／作者、專輯與封面同步到系統媒體控制；提供播放／暫停、上一首、下一首及進度定位，供鎖屏、通知欄與系統媒體控制使用。音訊本身仍由 WebView 的 HTML5 Audio 播放，不另行下載或複製音訊。 從最近使用的 App 清單移除整個 App 工作階段時，會停止原生媒體服務、釋放 MediaSession 並移除通知；單純按 Home 退到背景不會觸發此清理，仍可繼續播放。
 
+## PWA 與 Android 原生外殼的關係
+
+- FRAME Audio 網站已加入 PWA Manifest 與 Service Worker；Android Chrome 可另外安裝網站 PWA，使用與 Web 完全相同的 HTML／CSS／JavaScript。
+- 目前這個原生 WebView App 暫時保留，不會因為網站加入 PWA 就自動轉成 Chrome PWA。它仍負責目前的 JavaScript bridge、Android MediaSession、Foreground Service、通知列與鎖屏控制。
+- Chrome PWA 與此 WebView App 是兩個獨立的 Android 應用程式儲存環境；Access Cookie、LocalStorage／IndexedDB 不保證互通。尚未完成實機驗收前，不應卸載現有 WebView App。
+- PWA 快取僅涵蓋靜態 UI 外殼；不快取 `/api/`、Access 驗證、Artwork API、音訊串流或 Range 請求。PWA 不能據此宣稱支援離線音樂。
+- Chrome PWA 使用瀏覽器媒體能力；原生外殼目前的 MediaPlaybackService 不會自動延伸至 Chrome PWA。背景播放、鎖屏、藍牙／耳機按鍵及省電策略需要在實際 Android 裝置分別驗收。
+
 ## 開啟與建置
 
 以 Android Studio 開啟本資料夾。首次同步需要網路下載 Gradle 8.13 與 Android SDK 36。

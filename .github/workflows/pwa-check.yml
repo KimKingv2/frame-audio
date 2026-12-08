@@ -1,0 +1,37 @@
+name: PWA static validation
+
+on:
+  push:
+    branches:
+      - main
+      - cf-preview
+    paths:
+      - "pages/**"
+      - ".github/scripts/check-pwa.mjs"
+      - ".github/workflows/pwa-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-pwa:
+    name: Validate PWA shell and cache policy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check pages/sw.js
+          node --check pages/assets/js/pwa.js
+          node --check .github/scripts/check-pwa.mjs
+
+      - name: Validate PWA manifest, icons and cache boundaries
+        run: node .github/scripts/check-pwa.mjs

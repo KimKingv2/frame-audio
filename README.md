@@ -56,6 +56,16 @@ FRAME Audio 是以 VPS Alist 為音訊來源的私人音訊平台，包含 **Mus
 - `schemas/`：Music / Podcasts JSON 資料契約。
 - `docs/`：架構、部署與產品規格。
 
+## PWA 安裝與快取邊界
+
+- 網站共用同一份 HTML／CSS／JavaScript 播放器；PWA 不另寫一套 UI，也不改動 Music、Podcasts、播放佇列、續播、掃描、統計或 D1／R2 資料契約。
+- `pages/manifest.webmanifest` 定義 FRAME Audio 的獨立視窗、啟動畫面顏色與黑底六根紫色音柱圖示；`pages/sw.js` 負責快取應用程式外殼。
+- Service Worker 只預載及更新網站 HTML／CSS／JavaScript／品牌圖示等同源靜態資源。所有 `/api/` 請求、Cloudflare Access 驗證、Artwork API、音訊 URL、跨來源請求及 HTTP Range 請求都不進入 Cache Storage。
+- 離線時可載入已快取的網站外殼；曲庫資料仍依現有 IndexedDB／D1 設計處理。PWA 不代表可離線串流原始音訊，也不會把音訊下載至 Cloudflare。
+- 安裝方式由瀏覽器／作業系統提供：Chrome／Edge 使用安裝功能；iPhone／iPad 使用 Safari 的「加入主畫面」並以網頁 App 開啟；macOS 可由 Safari 加入 Dock 或使用 Chromium 瀏覽器安裝。
+- Android 原生 WebView 外殼先保留，繼續提供目前的 JavaScript bridge、原生 MediaSession 與 Foreground Service。從 Chrome 安裝的 PWA 是獨立 App 儲存環境，不與 WebView 的 CookieManager 或原生 MediaPlaybackService 共用；必須分別驗收 Access 登入、背景播放、鎖屏與耳機控制後，才決定是否調整原生外殼定位。
+- 像素一致性以同一份 UI 原始碼、相同 viewport／縮放比例與相同字型環境為目標；作業系統字型光柵化、系統安全區、瀏覽器版本與螢幕 DPI 仍可能產生平台差異，不能宣稱不同設備的實體像素必然完全相同。對照規格見 [PWA 與視覺一致性驗收](docs/PWA-AND-VISUAL-PARITY.md)。
+
 ## 部署
 
 - GitHub Repository：`KimKingv2/frame-audio`
