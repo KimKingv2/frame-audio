@@ -422,6 +422,23 @@ public final class MediaPlaybackService extends Service {
     }
 
     @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        // Removing FRAME Audio from Android Recents is an explicit close.
+        // Unlike moveTaskToBack(true), this must not leave an orphaned
+        // foreground service or an inactive MediaSession notification.
+        if (mediaSession != null) {
+            mediaSession.setPlaybackState(new PlaybackState.Builder()
+                    .setState(PlaybackState.STATE_STOPPED, 0L, 0.0f)
+                    .build());
+            mediaSession.setMetadata(new MediaMetadata.Builder().build());
+            mediaSession.setActive(false);
+        }
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        stopSelf();
+        super.onTaskRemoved(rootIntent);
+    }
+
+    @Override
     public void onDestroy() {
         if (mediaSession != null) {
             mediaSession.setActive(false);
