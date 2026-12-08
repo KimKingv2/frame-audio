@@ -7,6 +7,7 @@
 - 啟動後載入 https://frame-audio.pages.dev/。
 - 沿用 Cloudflare Access 登入頁，並由 Android WebView CookieManager 保存登入 Cookie。
 - 啟用 JavaScript、DOM Storage 與網頁音訊播放，保留原本的網站 UI、曲庫、掃描及播放邏輯。
+- 關閉 Android WebView 的預設焦點裝飾，並只在 FRAME Audio 網站頁面停用觸控藍色高亮與觸控後的非鍵盤焦點外框；鍵盤導覽的 `:focus-visible` 提示保留。
 - Android 返回鍵先回到網站上一頁；網頁影片全螢幕可用返回鍵退出。
 - 支援網頁檔案選擇器與 HTTPS 下載，下載交由 Android Download Manager 處理。
 - 不允許混合內容、檔案 URL 讀取或忽略 TLS 憑證錯誤；WebView 的相機、麥克風等網頁權限預設拒絕。
