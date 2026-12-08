@@ -1,15 +1,3 @@
 <resources>
     <string name="app_name">FRAME Audio</string>
-
-    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#B99AE8</item>
-        <item name="android:windowBackground">#15131D</item>
-        <item name="android:statusBarColor">#15131D</item>
-        <item name="android:navigationBarColor">#15131D</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:windowNoTitle">true</item>
-    </style>
 </resources>
