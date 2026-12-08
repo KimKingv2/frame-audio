@@ -1256,9 +1256,9 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
     }
     const confirmText = forceReindex
       ? "即將完整重掃 Music 根目錄：\n" + rootPath +
-        "\n\n這次會忽略既有 D1 的檔案大小／修改時間比對，重新讀取所有音訊的嵌入標籤並更新曲目索引。會遞迴讀取全部子資料夾，每批最多檢查 500 個項目，並在每批完成後自動接續；可隨時按「暫停」。\n\n會更新 D1 曲目資料；封面依內容雜湊去重後存入 R2。原始音訊不會上傳或修改，也不會清除收藏、歌單或收聽紀錄。確定開始完整重掃？"
+        "\n\n這次會忽略既有 D1 的檔案大小／修改時間比對，重新讀取所有音訊的嵌入標籤並更新曲目索引。會遞迴讀取全部子資料夾，每批最多檢查 10,000 個項目、最多新增／更新 10,000 首、最多完成 10,000 個資料夾；仍受 7,500 秒單批安全時限限制，並在每批完成後自動接續；可隨時按「暫停」。\n\n會更新 D1 曲目資料；封面依內容雜湊去重後存入 R2。原始音訊不會上傳或修改，也不會清除收藏、歌單或收聽紀錄。確定開始完整重掃？"
       : "即將掃描 Music 根目錄：\n" + rootPath +
-        "\n\n每批最長執行 7,500 秒（2 小時 5 分鐘），最多檢查 500 個項目；單首索引最多嘗試 20 次（首次加 19 次重試）。會遞迴讀取子資料夾。未變更歌曲會跳過。原始音訊不會上傳或修改。確定開始／繼續？";
+        "\n\n每批最長執行 7,500 秒（2 小時 5 分鐘），最多檢查 10,000 個項目、最多新增／更新 10,000 首或完成 10,000 個資料夾（仍受 7,500 秒單批安全時限限制）；單首索引最多嘗試 20 次（首次加 19 次重試）。會遞迴讀取子資料夾。未變更歌曲會跳過。原始音訊不會上傳或修改。確定開始／繼續？";
     if (!window.confirm(confirmText)) return;
 
     scanRunning = true;
@@ -1317,9 +1317,9 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
       const retryPaths = await loadRetryPathSet();
       setScanProgress("批量索引已啟動。\n" + scanProgressText(state, batch), "ok");
       const startedAt = Date.now();
-      const maxIndexedPerBatch = 500;
-      const maxEntriesPerBatch = 500;
-      const maxFoldersPerBatch = 500;
+      const maxIndexedPerBatch = 10000;
+      const maxEntriesPerBatch = 10000;
+      const maxFoldersPerBatch = 10000;
       const maxDurationMs = 7500000;
       const maxFileAttempts = 20;
       const recoveredPaths = new Set();
@@ -1771,9 +1771,9 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
     if (!continuation) {
       const confirmText = forceReindex
         ? "即將完整重掃 Podcast 根目錄：\\n" + rootPath +
-          "\\n\\n這次會忽略既有 D1 的檔案大小／修改時間比對，重新遍歷第一層節目資料夾及所有子資料夾，重新解析每一個音訊單集的嵌入標籤。每批最多檢查 500 個項目，完成後自動接續下一批，可隨時暫停。\\n\\n會更新既有 Podcast 節目與單集索引；封面依內容雜湊去重後存入 R2。原始音訊不會上傳或修改，也不會刪除節目、單集、收藏或收聽紀錄。相同路徑的單集識別碼保持不變，因此既有收聽進度與報表關聯會保留。確定開始完整重掃？"
+          "\\n\\n這次會忽略既有 D1 的檔案大小／修改時間比對，重新遍歷第一層節目資料夾及所有子資料夾，重新解析每一個音訊單集的嵌入標籤。每批最多檢查 10,000 個項目、最多新增／更新 10,000 集或完成 10,000 個資料夾（仍受 7,500 秒單批安全時限限制），完成後自動接續下一批，可隨時暫停。\\n\\n會更新既有 Podcast 節目與單集索引；封面依內容雜湊去重後存入 R2。原始音訊不會上傳或修改，也不會刪除節目、單集、收藏或收聽紀錄。相同路徑的單集識別碼保持不變，因此既有收聽進度與報表關聯會保留。確定開始完整重掃？"
         : "即將掃描 Podcast 根目錄：\\n" + rootPath +
-          "\\n\\n第一層每個資料夾視為一個節目；其下所有子資料夾中的音訊檔視為單集。每批最多檢查 500 個項目，單集最多嘗試 20 次。若上次完整重掃曾暫停，會沿用 D1 保存的完整重掃模式續作。原始音訊不會上傳或修改。確定開始／繼續？";
+          "\\n\\n第一層每個資料夾視為一個節目；其下所有子資料夾中的音訊檔視為單集。每批最多檢查 10,000 個項目、最多新增／更新 10,000 集或完成 10,000 個資料夾（仍受 7,500 秒單批安全時限限制），單集最多嘗試 20 次。若上次完整重掃曾暫停，會沿用 D1 保存的完整重掃模式續作。原始音訊不會上傳或修改。確定開始／繼續？";
       if (!window.confirm(confirmText)) return;
     }
 
