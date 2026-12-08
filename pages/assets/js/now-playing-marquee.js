@@ -10,22 +10,45 @@
 
   let frameId = 0;
 
+  function ensureTrack(field) {
+    const text = field.textContent || "";
+    let track = field.querySelector(":scope > .dock-marquee-track");
+
+    if (!track) {
+      track = document.createElement("span");
+      track.className = "dock-marquee-track";
+      track.textContent = text;
+      field.replaceChildren(track);
+    } else if (track.textContent !== text) {
+      track.textContent = text;
+    }
+
+    return track;
+  }
+
   function measure(field) {
     if (!field.isConnected) return;
 
+    const track = ensureTrack(field);
     field.classList.remove("is-marquee");
-    field.style.removeProperty("--marquee-distance");
+    track.classList.remove("is-marquee");
+    field.style.removeProperty("--marquee-start");
+    field.style.removeProperty("--marquee-end");
     field.style.removeProperty("--marquee-duration");
 
-    const availableWidth = field.clientWidth;
-    const overflow = Math.ceil(field.scrollWidth - availableWidth);
-    if (availableWidth <= 0 || overflow <= 4) return;
+    const availableWidth = Math.floor(field.clientWidth);
+    const contentWidth = Math.ceil(track.getBoundingClientRect().width);
+    if (availableWidth <= 0 || contentWidth - availableWidth <= 4) return;
 
-    const distance = overflow + 14;
-    const duration = Math.min(22, Math.max(8, 6.5 + distance / 22));
-    field.style.setProperty("--marquee-distance", `${distance}px`);
-    field.style.setProperty("--marquee-duration", `${duration.toFixed(1)}s`);
-    field.classList.add("is-marquee");
+    // Start completely outside the right edge, then move left until the
+    // complete text has cleared the left edge. The next cycle restarts at right.
+    const travelDistance = availableWidth + contentWidth;
+    const duration = Math.max(6, travelDistance / 27);
+
+    field.style.setProperty("--marquee-start", `${availableWidth}px`);
+    field.style.setProperty("--marquee-end", `${contentWidth}px`);
+    field.style.setProperty("--marquee-duration", `${duration.toFixed(2)}s`);
+    track.classList.add("is-marquee");
   }
 
   function scheduleMeasure() {
