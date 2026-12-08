@@ -1,0 +1,501 @@
+package top.kimkingv2.frameaudio;
+
+import android.app.Activity;
+import android.app.DownloadManager;
+import android.content.ClipData;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Rect;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.webkit.CookieManager;
+import android.webkit.PermissionRequest;
+import android.webkit.SslErrorHandler;
+import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+import android.net.http.SslError;
+
+public final class MainActivity extends Activity {
+    private static final int FILE_CHOOSER_REQUEST = 4107;
+    private static final int COLOR_BACKGROUND = Color.rgb(21, 19, 29);
+    private static final int COLOR_TEXT = Color.rgb(240, 237, 246);
+    private static final int COLOR_MUTED = Color.rgb(163, 155, 173);
+    private static final int COLOR_ACCENT = Color.rgb(197, 168, 239);
+
+    private FrameLayout root;
+    private WebView webView;
+    private ProgressBar progressBar;
+    private LinearLayout offlinePanel;
+    private ValueCallback<Uri[]> fileChooserCallback;
+    private View fullscreenView;
+    private WebChromeClient.CustomViewCallback fullscreenCallback;
+    private int previousSystemUiVisibility;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        buildLayout();
+        configureSystemBars();
+        configureWebView();
+
+        boolean restored = savedInstanceState != null && webView.restoreState(savedInstanceState) != null;
+        if (!restored) {
+            webView.loadUrl(BuildConfig.WEB_APP_URL);
+        }
+    }
+
+    private void buildLayout() {
+        root = new FrameLayout(this);
+        root.setBackgroundColor(COLOR_BACKGROUND);
+        setContentView(root);
+
+        webView = new WebView(this);
+        webView.setBackgroundColor(COLOR_BACKGROUND);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        root.addView(webView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        offlinePanel = createOfflinePanel();
+        offlinePanel.setVisibility(View.GONE);
+        root.addView(offlinePanel, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progressBar.setMax(100);
+        progressBar.setProgress(0);
+        progressBar.setIndeterminate(false);
+        progressBar.setProgressTintList(android.content.res.ColorStateList.valueOf(COLOR_ACCENT));
+        progressBar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.TRANSPARENT));
+        FrameLayout.LayoutParams progressParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(3),
+                Gravity.TOP
+        );
+        root.addView(progressBar, progressParams);
+    }
+
+    private void configureSystemBars() {
+        Window window = getWindow();
+        window.setStatusBarColor(COLOR_BACKGROUND);
+        window.setNavigationBarColor(COLOR_BACKGROUND);
+
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.setNavigationBarContrastEnforced(false);
+            window.setStatusBarContrastEnforced(false);
+        }
+
+        if (Build.VERSION.SDK_INT >= 35) {
+            window.setStatusBarColor(Color.TRANSPARENT);
+            window.setNavigationBarColor(Color.TRANSPARENT);
+            window.getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            );
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    android.graphics.Insets safe = insets.getInsets(
+                            WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
+                    );
+                    view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+                } else {
+                    Rect visible = new Rect();
+                    window.getDecorView().getWindowVisibleDisplayFrame(visible);
+                    view.setPadding(0, visible.top, 0, 0);
+                }
+                return insets;
+            });
+            root.requestApplyInsets();
+        }
+    }
+
+    private void configureWebView() {
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setSupportMultipleWindows(false);
+        settings.setGeolocationEnabled(false);
+        settings.setLoadsImagesAutomatically(true);
+        if (Build.VERSION.SDK_INT >= 26) {
+            settings.setSafeBrowsingEnabled(true);
+        }
+
+        CookieManager cookieManager = CookieManager.getInstance();
+        cookieManager.setAcceptCookie(true);
+        cookieManager.setAcceptThirdPartyCookies(webView, true);
+
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return handleNavigation(request.getUrl());
+            }
+
+            @SuppressWarnings("deprecation")
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return handleNavigation(Uri.parse(url));
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                offlinePanel.setVisibility(View.GONE);
+                progressBar.setVisibility(View.VISIBLE);
+                progressBar.setProgress(4);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                progressBar.setProgress(100);
+                progressBar.setVisibility(View.GONE);
+                offlinePanel.setVisibility(View.GONE);
+                CookieManager.getInstance().flush();
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) {
+                    progressBar.setVisibility(View.GONE);
+                    showOfflineMessage("目前無法連線到 FRAME Audio。請檢查網路後重試。");
+                }
+            }
+
+            @SuppressWarnings("deprecation")
+            @Override
+            public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
+                progressBar.setVisibility(View.GONE);
+                showOfflineMessage("目前無法連線到 FRAME Audio。請檢查網路後重試。");
+            }
+
+            @Override
+            public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+                handler.cancel();
+                progressBar.setVisibility(View.GONE);
+                showOfflineMessage("安全連線驗證失敗，已停止載入。請確認網址與裝置日期時間。");
+            }
+        });
+
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int newProgress) {
+                progressBar.setProgress(newProgress);
+                progressBar.setVisibility(newProgress >= 100 ? View.GONE : View.VISIBLE);
+            }
+
+            @Override
+            public boolean onShowFileChooser(
+                    WebView view,
+                    ValueCallback<Uri[]> filePathCallback,
+                    FileChooserParams fileChooserParams
+            ) {
+                if (fileChooserCallback != null) {
+                    fileChooserCallback.onReceiveValue(null);
+                }
+                fileChooserCallback = filePathCallback;
+                try {
+                    Intent chooserIntent = fileChooserParams.createIntent();
+                    startActivityForResult(chooserIntent, FILE_CHOOSER_REQUEST);
+                    return true;
+                } catch (Exception exception) {
+                    fileChooserCallback = null;
+                    filePathCallback.onReceiveValue(null);
+                    Toast.makeText(MainActivity.this, "無法開啟檔案選擇器。", Toast.LENGTH_SHORT).show();
+                    return true;
+                }
+            }
+
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                showFullscreen(view, callback);
+            }
+
+            @Override
+            public void onHideCustomView() {
+                hideFullscreen();
+            }
+
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                request.deny();
+            }
+        });
+
+        webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) ->
+                startDownload(url, userAgent, contentDisposition, mimeType)
+        );
+    }
+
+    private boolean handleNavigation(Uri uri) {
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
+        if ("https".equals(scheme) || "http".equals(scheme)) {
+            // Keep navigation in this WebView so Cloudflare Access can complete
+            // its redirects and persist its session cookies in the same store.
+            return false;
+        }
+
+        if ("about".equals(scheme) || "blob".equals(scheme)) {
+            return false;
+        }
+
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, uri));
+        } catch (Exception ignored) {
+            Toast.makeText(this, "此連結無法由其他 App 開啟。", Toast.LENGTH_SHORT).show();
+        }
+        return true;
+    }
+
+    private LinearLayout createOfflinePanel() {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setGravity(Gravity.CENTER);
+        panel.setPadding(dp(32), dp(24), dp(32), dp(24));
+        panel.setBackgroundColor(COLOR_BACKGROUND);
+
+        TextView title = new TextView(this);
+        title.setText("FRAME Audio");
+        title.setTextColor(COLOR_TEXT);
+        title.setTextSize(23);
+        title.setGravity(Gravity.CENTER);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        panel.addView(title, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        TextView detail = new TextView(this);
+        detail.setTag("offline_detail");
+        detail.setText("目前無法連線到 FRAME Audio。請檢查網路後重試。");
+        detail.setTextColor(COLOR_MUTED);
+        detail.setTextSize(14);
+        detail.setGravity(Gravity.CENTER);
+        detail.setLineSpacing(dp(4), 1.0f);
+        LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        detailParams.topMargin = dp(12);
+        panel.addView(detail, detailParams);
+
+        Button retry = new Button(this);
+        retry.setText("重新連線");
+        retry.setTextColor(Color.rgb(35, 28, 46));
+        retry.setAllCaps(false);
+        retry.setTextSize(14);
+        GradientDrawable buttonBackground = new GradientDrawable();
+        buttonBackground.setColor(COLOR_ACCENT);
+        buttonBackground.setCornerRadius(dp(10));
+        retry.setBackground(buttonBackground);
+        retry.setOnClickListener(view -> {
+            offlinePanel.setVisibility(View.GONE);
+            progressBar.setVisibility(View.VISIBLE);
+            webView.reload();
+        });
+        LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        buttonParams.topMargin = dp(22);
+        panel.addView(retry, buttonParams);
+        return panel;
+    }
+
+    private void showOfflineMessage(String message) {
+        TextView detail = offlinePanel.findViewWithTag("offline_detail");
+        if (detail != null) {
+            detail.setText(message);
+        }
+        offlinePanel.setVisibility(View.VISIBLE);
+    }
+
+    private void startDownload(String url, String userAgent, String contentDisposition, String mimeType) {
+        Uri uri = Uri.parse(url);
+        if (!"https".equalsIgnoreCase(uri.getScheme())) {
+            Toast.makeText(this, "為了保護登入資料，只允許下載 HTTPS 連結。", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        try {
+            DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (manager == null) {
+                throw new IllegalStateException("Download service unavailable");
+            }
+
+            String fileName = URLUtil.guessFileName(url, contentDisposition, mimeType);
+            DownloadManager.Request request = new DownloadManager.Request(uri);
+            request.setTitle(fileName);
+            request.setDescription("FRAME Audio 下載");
+            request.setMimeType(mimeType);
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+            if (userAgent != null && !userAgent.isEmpty()) {
+                request.addRequestHeader("User-Agent", userAgent);
+            }
+            String cookies = CookieManager.getInstance().getCookie(url);
+            if (cookies != null && !cookies.isEmpty()) {
+                request.addRequestHeader("Cookie", cookies);
+            }
+            manager.enqueue(request);
+            Toast.makeText(this, "已交給 Android 下載管理員。", Toast.LENGTH_SHORT).show();
+        } catch (Exception exception) {
+            Toast.makeText(this, "無法開始下載，請稍後再試。", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void showFullscreen(View view, WebChromeClient.CustomViewCallback callback) {
+        if (fullscreenView != null) {
+            callback.onCustomViewHidden();
+            return;
+        }
+        fullscreenView = view;
+        fullscreenCallback = callback;
+        previousSystemUiVisibility = getWindow().getDecorView().getSystemUiVisibility();
+
+        FrameLayout decor = (FrameLayout) getWindow().getDecorView();
+        decor.addView(view, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        );
+    }
+
+    private void hideFullscreen() {
+        if (fullscreenView == null) {
+            return;
+        }
+        FrameLayout decor = (FrameLayout) getWindow().getDecorView();
+        decor.removeView(fullscreenView);
+        fullscreenView = null;
+        getWindow().getDecorView().setSystemUiVisibility(previousSystemUiVisibility);
+        if (fullscreenCallback != null) {
+            fullscreenCallback.onCustomViewHidden();
+            fullscreenCallback = null;
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != FILE_CHOOSER_REQUEST || fileChooserCallback == null) {
+            return;
+        }
+
+        Uri[] selected = null;
+        if (resultCode == RESULT_OK && data != null) {
+            if (data.getClipData() != null) {
+                ClipData clip = data.getClipData();
+                selected = new Uri[clip.getItemCount()];
+                for (int index = 0; index < clip.getItemCount(); index++) {
+                    selected[index] = clip.getItemAt(index).getUri();
+                }
+            } else if (data.getData() != null) {
+                selected = new Uri[]{data.getData()};
+            }
+        }
+        fileChooserCallback.onReceiveValue(selected);
+        fileChooserCallback = null;
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        if (webView != null) {
+            webView.saveState(outState);
+        }
+        super.onSaveInstanceState(outState);
+    }
+
+    @Override
+    protected void onPause() {
+        CookieManager.getInstance().flush();
+        // Do not call WebView.onPause(): pausing the WebView here can interrupt
+        // the existing web player audio lifecycle.
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) {
+            webView.onResume();
+        }
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (fullscreenView != null) {
+            hideFullscreen();
+            return;
+        }
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (fullscreenView != null) {
+            hideFullscreen();
+        }
+        if (fileChooserCallback != null) {
+            fileChooserCallback.onReceiveValue(null);
+            fileChooserCallback = null;
+        }
+        if (webView != null) {
+            ViewGroup parent = (ViewGroup) webView.getParent();
+            if (parent != null) {
+                parent.removeView(webView);
+            }
+            webView.stopLoading();
+            webView.setWebChromeClient(null);
+            webView.setWebViewClient(null);
+            webView.destroy();
+            webView = null;
+        }
+        super.onDestroy();
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+}
