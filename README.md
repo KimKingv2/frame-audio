@@ -48,6 +48,7 @@ FRAME Audio 是以 VPS Alist 為音訊來源的私人音訊平台，包含 **Mus
 ## 專案結構
 
 - `pages/`：Cloudflare Pages 靜態網站。
+- `pages/assets/brand/frame-audio-mark.svg`：FRAME Audio 共用品牌標誌，供側欄、首頁主視覺與瀏覽器分頁圖示使用。
 - `functions/`：Cloudflare Pages Functions，同源 API。
 - `migrations/`：D1 資料表結構。
 - `indexer/`：獨立的 Mac 本機唯讀索引器原型。
@@ -71,6 +72,7 @@ FRAME Audio 是以 VPS Alist 為音訊來源的私人音訊平台，包含 **Mus
 ## Android App
 
 - Android 工程位於 `android/`，以 WebView 載入正式 Web 版，不複製曲庫或音訊到 App。
+- Android launcher 與 Web 使用同一套 F 字形／音柱標誌；Android 使用原生 Vector Drawable，Web 使用 SVG。
 - Cloudflare Access 登入仍由 WebView 處理，Cookie 保存在 App 的 WebView 儲存區。
 - GitHub Actions 的 **Android APK** 工作流程會建立 Debug APK，Artifact 名稱為 `frame-audio-android-debug-apk`，保留 14 天。
 - 目前是 WebView 外殼，尚無原生 Foreground Service、MediaSession 鎖定畫面控制或離線播放；這些不應視為已支援功能。建置與限制見 [android/README.md](android/README.md)。
