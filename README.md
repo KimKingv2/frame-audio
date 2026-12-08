@@ -51,6 +51,7 @@ FRAME Audio 是以 VPS Alist 為音訊來源的私人音訊平台，包含 **Mus
 - `functions/`：Cloudflare Pages Functions，同源 API。
 - `migrations/`：D1 資料表結構。
 - `indexer/`：獨立的 Mac 本機唯讀索引器原型。
+- `android/`：Android 原生 WebView 外殼，沿用現有 Web 版與 Access 登入。
 - `schemas/`：Music / Podcasts JSON 資料契約。
 - `docs/`：架構、部署與產品規格。
 
@@ -67,6 +68,12 @@ FRAME Audio 是以 VPS Alist 為音訊來源的私人音訊平台，包含 **Mus
 
 新增或修改環境變數及 Secret 後，必須觸發一次新的 Pages 部署，新的設定才會注入該部署。請確認 Secret 設定在正確的環境（Production 或 Preview），再重新部署對應分支。
 
+## Android App
+
+- Android 工程位於 `android/`，以 WebView 載入正式 Web 版，不複製曲庫或音訊到 App。
+- Cloudflare Access 登入仍由 WebView 處理，Cookie 保存在 App 的 WebView 儲存區。
+- GitHub Actions 的 **Android APK** 工作流程會建立 Debug APK，Artifact 名稱為 `frame-audio-android-debug-apk`，保留 14 天。
+- 目前是 WebView 外殼，尚無原生 Foreground Service、MediaSession 鎖定畫面控制或離線播放；這些不應視為已支援功能。建置與限制見 [android/README.md](android/README.md)。
 
 ## 播放延遲診斷
 
@@ -78,7 +85,6 @@ FRAME Audio 是以 VPS Alist 為音訊來源的私人音訊平台，包含 **Mus
 
 - `/playback-diagnostic.html` 列出四個來源，可自由勾選 2～4 個（包含一次測試全部四個）；載入頁面、讀取設定與勾選不會連接任何來源或中國移動雲盤。
 - 只有按下「開始測試」後，才會依序測試被勾選的來源；未選的來源不會收到 API 請求。測試最多讀取 64 KiB，不播放歌曲、不掃描曲庫，也不寫入 D1／R2。
-
 
 - 四個來源設定、活動來源隔離、LAN 帳號密碼登入及 IP 可見性說明見 [docs/MULTI-OPENLIST-SOURCES.md](docs/MULTI-OPENLIST-SOURCES.md)。
 
