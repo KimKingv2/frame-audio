@@ -2585,7 +2585,7 @@ export function initLibraryUI(options = {}) {
       fetch(artworkUrl, { credentials: "same-origin", cache: "force-cache" })
         .then(response => response.ok ? response.blob() : null)
         .then(blob => {
-          if (!blob || !blob.size || (blob.type && !/^image\\//i.test(blob.type))) {
+          if (!blob || !blob.size || (blob.type && !/^image\//i.test(blob.type))) {
             throw new Error("Media Session artwork could not be loaded.");
           }
           if (requestId !== mediaSessionArtworkRequestId || mediaMetadataItemKey !== itemKey) return;
