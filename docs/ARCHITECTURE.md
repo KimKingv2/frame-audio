@@ -58,7 +58,7 @@ The browser obtains temporary VPS Alist playback URLs at playback time. Tokens a
 ## Indexing strategy
 The Music library is incrementally indexed from the selected OpenList source. All sources must expose the same absolute directory layout; switching sources does not migrate or rebuild the D1 catalogue. Existing D1 catalogue rows and R2 artwork remain in place when the source API is migrated; no scan runs automatically on page load. The browser reads metadata through bounded 256 KiB HTTP Range requests, with a 16 MiB transfer cap and a 90-second per-file metadata deadline. It does not download complete audio files.
 
-Each batch has ceilings of 500 successful writes, 500 directory entries, 500 completed folders and 7,500 seconds. A file is attempted up to 20 times; authentication and permission errors stop immediately. D1 stores the cursor, folder queue, counts and recent errors so later batches can resume.
+Each batch has ceilings of 10,000 successful writes, 10,000 directory entries, 10,000 completed folders and 7,500 seconds. A file is attempted up to 20 times; authentication and permission errors stop immediately. D1 stores the cursor, folder queue, counts and recent errors so later batches can resume.
 
 Podcast uses the same bounded browser Range approach but a separate state namespace and independent tables. Missing paths are never automatically deleted from either catalogue.
 
