@@ -27,6 +27,12 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.JavascriptInterface;
+import android.os.Handler;
+import android.os.Looper;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
+import java.lang.ref.WeakReference;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -50,13 +56,25 @@ public final class MainActivity extends Activity {
     private View fullscreenView;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private int previousSystemUiVisibility;
+    private volatile String currentPageUrl = "";
+    private boolean backRequestPending;
+    private OnBackInvokedCallback backInvokedCallback;
+    private static volatile WeakReference<MainActivity> activeInstance = new WeakReference<>(null);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        activeInstance = new WeakReference<>(this);
         buildLayout();
         configureSystemBars();
         configureWebView();
+        if (Build.VERSION.SDK_INT >= 33) {
+            backInvokedCallback = this::handleBackPressed;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    backInvokedCallback
+            );
+        }
 
         boolean restored = savedInstanceState != null && webView.restoreState(savedInstanceState) != null;
         if (!restored) {
@@ -137,6 +155,7 @@ public final class MainActivity extends Activity {
     }
 
     private void configureWebView() {
+        webView.addJavascriptInterface(new AndroidMediaBridge(), "FrameAudioAndroid");
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -171,6 +190,7 @@ public final class MainActivity extends Activity {
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                currentPageUrl = url == null ? "" : url;
                 offlinePanel.setVisibility(View.GONE);
                 progressBar.setVisibility(View.VISIBLE);
                 progressBar.setProgress(4);
@@ -499,19 +519,145 @@ public final class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
+        handleBackPressed();
+    }
+
+    private void handleBackPressed() {
+        if (backRequestPending) {
+            return;
+        }
         if (fullscreenView != null) {
             hideFullscreen();
             return;
         }
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
+        if (webView == null) {
+            moveTaskToBack(true);
             return;
         }
-        super.onBackPressed();
+
+        if (isFrameAudioPage(currentPageUrl)) {
+            backRequestPending = true;
+            String script = "(function(){try{return typeof window.frameAudioHandleAndroidBack === 'function' && window.frameAudioHandleAndroidBack() === true;}catch(e){return false;}})();";
+            webView.evaluateJavascript(script, value -> {
+                backRequestPending = false;
+                if (!"true".equals(value)) {
+                    // Keep the WebView alive so the foreground audio session can
+                    // continue after returning to the Android launcher.
+                    moveTaskToBack(true);
+                }
+            });
+            return;
+        }
+
+        // Access login and other external HTTPS pages retain ordinary WebView
+        // history handling. The FRAME Audio SPA itself never navigates backward.
+        if (webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            moveTaskToBack(true);
+        }
+    }
+
+    private boolean isFrameAudioPage(String url) {
+        if (url == null || url.isEmpty()) {
+            return false;
+        }
+        Uri page = Uri.parse(url);
+        Uri app = Uri.parse(BuildConfig.WEB_APP_URL);
+        String pageHost = page.getHost();
+        String appHost = app.getHost();
+        return "https".equalsIgnoreCase(page.getScheme())
+                && pageHost != null
+                && appHost != null
+                && pageHost.equalsIgnoreCase(appHost);
+    }
+
+    public static void dispatchMediaCommandFromService(String action, long positionMs) {
+        WeakReference<MainActivity> reference = activeInstance;
+        MainActivity activity = reference == null ? null : reference.get();
+        if (activity == null) {
+            return;
+        }
+        activity.runOnUiThread(() -> activity.dispatchMediaCommand(action, positionMs));
+    }
+
+    private void dispatchMediaCommand(String action, long positionMs) {
+        if (webView == null || !isFrameAudioPage(currentPageUrl)) {
+            return;
+        }
+
+        String script;
+        if ("play".equals(action) || "pause".equals(action)) {
+            script = "document.getElementById('player-toggle')?.click();";
+        } else if ("next".equals(action)) {
+            script = "document.getElementById('player-next')?.click();";
+        } else if ("previous".equals(action)) {
+            script = "document.getElementById('player-prev')?.click();";
+        } else if ("stop".equals(action)) {
+            script = "document.getElementById('player-stop')?.click();";
+        } else if ("seek".equals(action)) {
+            long safePosition = Math.max(0L, positionMs);
+            script = "(function(){const a=document.getElementById('audio-player');if(a)a.currentTime="
+                    + (safePosition / 1000.0) + ";})();";
+        } else {
+            return;
+        }
+        webView.evaluateJavascript(script, null);
+    }
+
+    private final class AndroidMediaBridge {
+        @JavascriptInterface
+        public void updateMediaMetadata(String title, String artist, String album, String artworkDataUrl) {
+            if (!isFrameAudioPage(currentPageUrl)) {
+                return;
+            }
+            MediaPlaybackService.publishMetadata(
+                    MainActivity.this,
+                    title,
+                    artist,
+                    album,
+                    artworkDataUrl
+            );
+        }
+
+        @JavascriptInterface
+        public void updatePlaybackState(
+                String state,
+                double positionSeconds,
+                double durationSeconds,
+                double rate
+        ) {
+            if (!isFrameAudioPage(currentPageUrl)) {
+                return;
+            }
+            MediaPlaybackService.publishPlaybackState(
+                    MainActivity.this,
+                    state,
+                    positionSeconds,
+                    durationSeconds,
+                    rate
+            );
+        }
+
+        @JavascriptInterface
+        public void clearMediaSession() {
+            if (!isFrameAudioPage(currentPageUrl)) {
+                return;
+            }
+            MediaPlaybackService.clear(MainActivity.this);
+        }
     }
 
     @Override
     protected void onDestroy() {
+        if (Build.VERSION.SDK_INT >= 33 && backInvokedCallback != null) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backInvokedCallback);
+            backInvokedCallback = null;
+        }
+        WeakReference<MainActivity> reference = activeInstance;
+        if (reference != null && reference.get() == this) {
+            activeInstance = new WeakReference<>(null);
+        }
         if (fullscreenView != null) {
             hideFullscreen();
         }
