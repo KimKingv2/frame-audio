@@ -5,7 +5,7 @@ const DIRECTORY_LIST_RETRY_DELAY_MS = 900;
 let activeConnection = { provider: "mobile-device", baseUrl: "", token: "" };
 
 export function configureOpenListConnection(config = {}) {
-  const provider = ["vps", "worker", "mobile-device", "local"].includes(String(config.provider || "")) ? String(config.provider) : "mobile-device";
+  const provider = ["vps", "worker", "mobile-device", "139", "local"].includes(String(config.provider || "")) ? String(config.provider) : "mobile-device";
   activeConnection = { provider, baseUrl: String(config.baseUrl || "").trim(), token: String(config.token || "").trim() };
   return { provider: activeConnection.provider, baseUrl: activeConnection.baseUrl };
 }
@@ -89,7 +89,7 @@ export function normalizeOpenListUrl(value) {
   return url.origin + url.pathname.replace(/\/+$/, "");
 }
 function sourceLabel(provider) {
-  return provider === "worker" ? "OpenList Worker" : provider === "mobile-device" ? "Mobile Device Alist" : provider === "local" ? "區域網路 OpenList" : "VPS Alist";
+  return provider === "139" ? "中國移動雲盤 139" : provider === "worker" ? "OpenList Worker" : provider === "mobile-device" ? "Mobile Device Alist" : provider === "local" ? "區域網路 OpenList" : "VPS Alist";
 }
 function bufferedJsonResponse(response, bodyText) {
   return {
@@ -202,7 +202,7 @@ export async function listOpenListDirectory({
     path: safePath,
     items: data.content.map(item => ({
       name: String(item.name || ""), isDir: Boolean(item.is_dir), size: Number(item.size || 0),
-      modified: item.modified || null, sign: item.sign || ""
+      modified: item.modified || null, sign: item.sign || "", fileId: String(item.file_id || item.fileId || "")
     })),
     total: Number(data.total ?? data.content.length),
     page: Number(data.page ?? safePage),
@@ -223,14 +223,14 @@ export function formatBytes(bytes) {
   while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
   return n.toFixed(n >= 100 ? 0 : 1) + " " + units[i];
 }
-export async function getOpenListFileInfo({ baseUrl, token, path, timeoutMs = DEFAULT_TIMEOUT_MS, onTiming }) {
+export async function getOpenListFileInfo({ baseUrl, token, path, fileId = "", timeoutMs = DEFAULT_TIMEOUT_MS, onTiming }) {
   const config = resolveConnection(baseUrl);
   void token;
   const safePath = String(path || "").trim();
   if (!safePath.startsWith("/") || safePath.includes("\0")) throw new Error("檔案路徑必須是以 / 開頭的完整路徑。");
   const safeTimeout = Math.max(1000, Math.min(180000, Number(timeoutMs) || DEFAULT_TIMEOUT_MS));
   const requestStartedAt = performance.now();
-  const response = await requestOpenList(config, "get", { path: safePath, password: "" }, safeTimeout);
+  const requestBody = { path: safePath, password: "" };\n  if (config.provider === "139" && fileId) requestBody.file_id = String(fileId);\n  const response = await requestOpenList(config, "get", requestBody, safeTimeout);
   const responseMs = Math.round(performance.now() - requestStartedAt);
   const bodyStartedAt = performance.now();
   const payload = await parseResponse(response, config.provider, "檔案資訊");
