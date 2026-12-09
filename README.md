@@ -14,13 +14,15 @@ FRAME Audio 是以 VPS Alist 為音訊來源的私人音訊平台，包含 **Mus
 
 ## 資料安全原則
 
-- 原始音訊留在中國移動雲盤，透過 VPS Alist 提供目錄、索引及播放連結；不搬移、不修改，也不把完整音訊上傳到 Cloudflare。
+- 原始音訊留在來源雲盤（Alist／OpenList 或中國移動雲盤 139），透過選定來源提供目錄、索引及播放連結；不搬移、不修改，也不把完整音訊上傳到 Cloudflare。
 - 瀏覽器只透過有上限的 HTTP Range 讀取 metadata 所需區段。
 - Music 曲目與 Podcast 節目／單集分開保存。
 - D1 以新增／更新方式寫入；部分掃描、失敗掃描與路徑修復不會清空整個曲庫。
+- 139 Authorization 只以 AES-256-GCM 密文保存於 D1；重新連結／解除連結只清理 139 fileId／pageCursor 對照，不清除既有曲目、播放進度或 R2 封面。
+- 139 目錄使用 Personal New pageCursor，曲目播放前取得短效 HTTPS CDN URL；音訊 bytes 與 Range 由瀏覽器直連 CDN，Pages Functions 不代理音訊。
 - R2 封面以 SHA-256 去重保存。
 - 修復路徑時，先成功建立新索引，再將舊路徑的收聽事件及續播資料移轉到新索引。
-- 四個互斥來源：VPS Alist、OpenList Worker、Mobile Device Alist（由 Pages Functions 使用 Pages Variables／Secrets）及區域網路 OpenList（瀏覽器直接以帳號密碼登入）。只有上次保存的活動來源會連線或測試；其他來源不會被探測。
+- 五個互斥來源：VPS Alist、OpenList Worker、Mobile Device Alist（Pages Functions 使用 Variables／Secrets）、中國移動雲盤 139 Personal New（Firefox 官網授權匯入），以及區域網路 OpenList（瀏覽器直接登入）。只有已保存的活動來源會連線或測試；其他來源不會被探測。
 
 ## Cloudflare 資料表
 
@@ -30,8 +32,9 @@ FRAME Audio 是以 VPS Alist 為音訊來源的私人音訊平台，包含 **Mus
 | `0002_podcasts.sql` | Podcast 節目與單集 |
 | `0003_listening.sql` | 播放進度、Podcast 播放速度、收聽事件 |
 | `0005_catalog_meta.sql` | D1 預先計算各分類筆數與獨立版本號，支援游標分頁 |
+| `0006_139_source.sql` | 139 加密授權、Personal New fileId 與 pageCursor 快取 |
 
-前三個 migration 建立曲庫、Podcast 與收聽資料。`0004_connection_settings.sql` 已退役並改為 no-op；`0005_catalog_meta.sql` 是本次 D1 讀取最佳化所需的新增 migration，須在各環境既有前三個 migration 已執行後套用。VPS／Worker／Mobile Device 憑證不會寫入 D1；執行 0005 不會清空曲庫、播放進度或封面。
+前三個 migration 建立曲庫、Podcast 與收聽資料。`0004_connection_settings.sql` 已退役並改為 no-op；`0005_catalog_meta.sql` 是 D1 讀取最佳化 migration；`0006_139_source.sql` 新增 139 Personal New source state，須在對應 D1 環境套用。VPS／Worker／Mobile Device 憑證不會寫入 D1；139 Authorization 則只以 AES-256-GCM envelope 保存，金鑰由 Cloudflare Secret `FRAME_139_CREDENTIAL_KEY` 提供，絕不存入 D1 或 Git。執行 0005／0006 不會清空曲庫、播放進度或封面。
 
 ## 掃描規則
 
