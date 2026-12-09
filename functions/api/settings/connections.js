@@ -1,5 +1,6 @@
 import { error, json, requireAdmin } from "../../_lib/api.js";
 import { publicConnectionProfiles, readConnectionProfiles } from "../../_lib/connection-settings.js";
+import { get139ConnectionStatus } from "../../_lib/139-cloud.js";
 
 export async function onRequest({ request, env }) {
   const denied = await requireAdmin(request, env);
@@ -9,7 +10,9 @@ export async function onRequest({ request, env }) {
   }
   try {
     const state = await readConnectionProfiles(env);
-    return json({ ok: true, profiles: publicConnectionProfiles(state.profiles) });
+    const profiles = publicConnectionProfiles(state.profiles);
+    profiles["139"] = await get139ConnectionStatus(env);
+    return json({ ok: true, profiles });
   } catch (cause) {
     return error(cause.message || "讀取 OpenList 來源狀態失敗。", 503);
   }
