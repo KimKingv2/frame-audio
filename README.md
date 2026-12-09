@@ -98,10 +98,10 @@ FRAME Audio 是以 VPS Alist 為音訊來源的私人音訊平台，包含 **Mus
 
 ## 連線速度測試
 
-- `/playback-diagnostic.html` 列出四個來源，可自由勾選 2～4 個（包含一次測試全部四個）；載入頁面、讀取設定與勾選不會連接任何來源或中國移動雲盤。
+- `/playback-diagnostic.html` 列出五個來源，可自由勾選 2～5 個（包含一次測試全部五個）；載入頁面、讀取設定與勾選不會連接任何來源或中國移動雲盤；139 僅在已連結且使用者明確勾選後才會測試。
 - 只有按下「開始測試」後，才會依序測試被勾選的來源；未選的來源不會收到 API 請求。測試最多讀取 64 KiB，不播放歌曲、不掃描曲庫，也不寫入 D1／R2。
 
-- 四個來源設定、活動來源隔離、LAN 帳號密碼登入及 IP 可見性說明見 [docs/MULTI-OPENLIST-SOURCES.md](docs/MULTI-OPENLIST-SOURCES.md)。
+- 五個來源設定、活動來源隔離、LAN 帳號密碼登入及 IP 可見性說明見 [docs/MULTI-OPENLIST-SOURCES.md](docs/MULTI-OPENLIST-SOURCES.md)。
 
 ## VPS Alist endpoint
 
