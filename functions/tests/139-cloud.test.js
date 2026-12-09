@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {
   calculate139Signature,
   md5Hex,
-  parse139Authorization
+  parse139Authorization,
+  PERSONAL_NEW_ROOT_ID
 } from "../_lib/139-cloud.js";
 
 test("139 MD5 helper matches standard RFC 1321 vectors", () => {
@@ -34,4 +35,8 @@ test("139 Authorization parser rejects malformed and expired credentials", () =>
   assert.throws(() => parse139Authorization("not-base64", now), error => error.code === "INVALID_AUTHORIZATION");
   const expired = btoa("legacy:13800138000:session|part|metadata|" + (now - 1));
   assert.throws(() => parse139Authorization(expired, now), error => error.code === "REAUTH_REQUIRED");
+});
+
+test("139 Personal New root folder ID is slash, not legacy root", () => {
+  assert.equal(PERSONAL_NEW_ROOT_ID, "/");
 });
