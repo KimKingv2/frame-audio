@@ -1349,7 +1349,7 @@ header.top .topright > button#open-settings:active{
    </div>
  </dialog>
 <dialog id="connection-dialog">
-  <div class="dialog-head"><h2>OpenList 來源管理</h2><button class="close" id="close-settings" aria-label="關閉">×</button></div>
+  <div class="dialog-head"><h2>音訊來源管理</h2><button class="close" id="close-settings" aria-label="關閉">×</button></div>
   <div class="dialog-body">
     <section class="connection-profiles" aria-label="OpenList 來源設定">
       <div class="field">
@@ -1358,6 +1358,7 @@ header.top .topright > button#open-settings:active{
           <option value="mobile-device">Mobile Device Alist（伺服器端，預設）</option>
           <option value="vps">VPS Alist（伺服器端）</option>
           <option value="worker">OpenList Worker（伺服器端）</option>
+          <option value="139">中國移動雲盤 139（官網授權）</option>
           <option value="local">區域網路 OpenList（裝置直連）</option>
         </select>
         <div class="hint">下拉選單只選擇候選來源；按下「保存設定並切換來源」後才會成為活動來源。只有活動來源會連線、測試或取得下載連結，其餘來源不會被探測。</div>
@@ -1381,6 +1382,17 @@ header.top .topright > button#open-settings:active{
           <div class="hint">網址 Variable：<code>ALIST_MOBILE_DEVICE_API_BASE_URL</code><br>帳號 Secrets：<code>ALIST_MOBILE_DEVICE_USERNAME</code>、<code>ALIST_MOBILE_DEVICE_PASSWORD</code></div>
           <div class="hint">Pages Functions 只在 Mobile Device Alist 成為活動來源時使用專用帳號登入並呼叫它。Mobile Device 地址必須是 Pages Functions 可連接的 HTTPS 地址。</div>
         </section>
+        <section class="provider-card provider-card-139">
+          <div class="provider-card-heading"><strong>中國移動雲盤 139</strong><span>PERSONAL CLOUD</span></div>
+          <div class="hint" id="139-openlist-env-status">正在讀取 139 連線狀態……</div>
+          <div class="hint">透過 Firefox 擴充套件，從你已登入的 139 官網分頁擷取授權。FRAME Music 只接收授權並加密保存，不會要求你輸入 139 密碼、簡訊碼或 Cookie。</div>
+          <div class="hint">首次連結：先安裝／載入 Firefox 擴充套件，將 Provider Origin 設為 <code>https://frame-audio.pages.dev</code>；再於 139 官網登入並由擴充套件執行「擷取 → 送至 FRAME Music」。</div>
+          <div class="actions">
+            <button type="button" class="secondary" id="open-139-official">開啟 139 官網</button>
+            <button type="button" class="secondary" id="disconnect-139" disabled>解除 139 連結</button>
+          </div>
+          <div class="hint"><a href="https://github.com/KimKingv2/Kim-s-Provider/tree/feat/139-authorization-import/extension/firefox-139-capture" target="_blank" rel="noopener noreferrer" style="color:#c7b3e4">Firefox 擴充套件原始碼與安裝說明 →</a></div>
+        </section>
         <section class="provider-card provider-card-local">
           <div class="provider-card-heading"><strong>區域網路 OpenList</strong><span>DEVICE DIRECT</span></div>
           <div class="field"><label for="local-openlist-base-url">區域網路 OpenList 地址</label><input id="local-openlist-base-url" type="url" value="http://127.0.0.1:5244" placeholder="http://127.0.0.1:5244" spellcheck="false" autocomplete="off"></div>
@@ -1394,12 +1406,12 @@ header.top .topright > button#open-settings:active{
     </section>
     <div class="field">
       <label>Cloudflare 私有儲存</label>
-      <div class="hint">Cloudflare Access 保護管理 API。VPS Alist、OpenList Worker、Mobile Device Alist 的網址及專用帳號 Secrets 由 Pages 提供；Pages Functions 在伺服器端自動取得及更新 JWT。區域網路 OpenList 使用帳號密碼直接登入，JWT 僅在目前頁面記憶體中保存。</div>
+      <div class="hint">Cloudflare Access 保護管理 API。VPS Alist、OpenList Worker、Mobile Device Alist 使用 Pages Secrets 自動登入；中國移動雲盤 139 使用官網授權匯入並加密保存；區域網路 OpenList 則由目前裝置直接登入。媒體音訊內容一律由瀏覽器直連來源 CDN，不經 Pages 代理。</div>
     </div>
     <div class="formgrid">
       <div class="field"><label for="music-root-path">Music 索引根目錄</label><input id="music-root-path" type="text" value="/中國移動雲盤/Kim King/03 Music" spellcheck="false"><div class="hint">Music 掃描只讀取此目錄及其子資料夾；可手動修改，或在下方瀏覽資料夾後選為 Music 根目錄。</div></div>
       <div class="field"><label for="podcast-root-path">Podcast 節目根目錄</label><input id="podcast-root-path" type="text" value="/中國移動雲盤/Kim King/13 喜马拉雅" spellcheck="false"><div class="hint">Podcast 第一層資料夾各自作為一個節目；可手動修改，或在下方瀏覽資料夾後選為 Podcast 根目錄。</div></div>
-      <div class="field"><label for="openlist-path">目前目錄瀏覽／連線測試路徑</label><input id="openlist-path" type="text" value="/" placeholder="/" spellcheck="false"><div class="hint">這個欄位只控制下方 VPS Alist 目錄瀏覽器，不會決定 Music 或 Podcast 的掃描根目錄。</div></div>
+      <div class="field"><label for="openlist-path">目前目錄瀏覽／連線測試路徑</label><input id="openlist-path" type="text" value="/" placeholder="/" spellcheck="false"><div class="hint">這個欄位只控制下方活動來源的目錄瀏覽器，不會決定 Music 或 Podcast 的掃描根目錄。</div></div>
     </div>
     <div class="actions"><button type="button" class="secondary" id="browse-root" disabled>重新讀取目前路徑</button></div>
     <div class="actions"><button type="button" class="secondary" id="test-storage">測試 Cloudflare D1 / R2</button></div>
