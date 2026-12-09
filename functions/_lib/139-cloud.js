@@ -175,19 +175,16 @@ async function readResponseText(response) {
   return text;
 }
 
-async function signed139Post(url, authorization, bodyString, timeoutMs = 20000) {
+async function signed139Post(url, authorization, bodyString, timeoutMs = 20000, requestMode = "personal") {
   const timestamp = chinaTimestamp();
   const random = randomString();
   const signature = calculate139Signature(bodyString, timestamp, random);
-  const headers = {
+  const common = {
     "Accept": "application/json, text/plain, */*",
     "Content-Type": "application/json;charset=UTF-8",
     "Authorization": "Basic " + authorization,
-    "Caller": "web",
-    "Cms-Device": "default",
     "Mcloud-Channel": "1000101",
     "Mcloud-Client": "10701",
-    "Mcloud-Route": "001",
     "Mcloud-Sign": timestamp + "," + random + "," + signature,
     "Mcloud-Version": "7.14.0",
     "x-DeviceInfo": "||9|7.14.0|chrome|120.0.0.0|||windows 10||zh-CN|||",
@@ -195,14 +192,28 @@ async function signed139Post(url, authorization, bodyString, timeoutMs = 20000) 
     "x-inner-ntwk": "2",
     "x-m4c-caller": "PC",
     "x-m4c-src": "10002",
-    "x-SvcType": "1",
-    "X-Yun-Api-Version": "v1",
-    "X-Yun-App-Channel": "10000034",
-    "X-Yun-Channel-Source": "10000034",
-    "X-Yun-Client-Info": "||9|7.14.0|chrome|120.0.0.0|||windows 10||zh-CN|||dW5kZWZpbmVk||",
-    "X-Yun-Module-Type": "100",
-    "X-Yun-Svc-Type": "1"
+    "x-SvcType": "1"
   };
+  const headers = requestMode === "route"
+    ? {
+        ...common,
+        "CMS-DEVICE": "default",
+        "Origin": "https://yun.139.com",
+        "Referer": "https://yun.139.com/w/",
+        "Inner-Hcy-Router-Https": "1"
+      }
+    : {
+        ...common,
+        "Caller": "web",
+        "Cms-Device": "default",
+        "Mcloud-Route": "001",
+        "X-Yun-Api-Version": "v1",
+        "X-Yun-App-Channel": "10000034",
+        "X-Yun-Channel-Source": "10000034",
+        "X-Yun-Client-Info": "||9|7.14.0|chrome|120.0.0.0|||windows 10||zh-CN|||dW5kZWZpbmVk||",
+        "X-Yun-Module-Type": "100",
+        "X-Yun-Svc-Type": "1"
+      };
   let response;
   try {
     response = await fetch(url, {
@@ -238,7 +249,7 @@ async function routePolicy(authorization, accountName) {
     modAddrType: 1,
     userInfo: { accountName, accountType: 1, userType: 1 }
   });
-  const payload = await signed139Post(ROUTE_POLICY_URL, authorization, body, 10000);
+  const payload = await signed139Post(ROUTE_POLICY_URL, authorization, body, 10000, "route");
   const route = payload?.data?.routePolicyList?.find(item => item?.modName === "personal");
   if (!route?.httpsUrl) throw new Provider139Error("139 帳戶未回傳個人雲端路由。", 409, "PERSONAL_ROUTE_MISSING");
   return safePersonalHost(route.httpsUrl);
