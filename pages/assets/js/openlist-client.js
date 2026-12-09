@@ -230,7 +230,9 @@ export async function getOpenListFileInfo({ baseUrl, token, path, fileId = "", t
   if (!safePath.startsWith("/") || safePath.includes("\0")) throw new Error("檔案路徑必須是以 / 開頭的完整路徑。");
   const safeTimeout = Math.max(1000, Math.min(180000, Number(timeoutMs) || DEFAULT_TIMEOUT_MS));
   const requestStartedAt = performance.now();
-  const requestBody = { path: safePath, password: "" };\n  if (config.provider === "139" && fileId) requestBody.file_id = String(fileId);\n  const response = await requestOpenList(config, "get", requestBody, safeTimeout);
+  const requestBody = { path: safePath, password: "" };
+  if (config.provider === "139" && fileId) requestBody.file_id = String(fileId);
+  const response = await requestOpenList(config, "get", requestBody, safeTimeout);
   const responseMs = Math.round(performance.now() - requestStartedAt);
   const bodyStartedAt = performance.now();
   const payload = await parseResponse(response, config.provider, "檔案資訊");
