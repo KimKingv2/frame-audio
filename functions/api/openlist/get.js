@@ -1,5 +1,6 @@
 import { readJson, error } from "../../_lib/api.js";
 import { postOpenList, validOpenListPath, normalizedRawUrl, json } from "../../_lib/openlist.js";
+import { get139FileInfo, respond139Error } from "../../_lib/139-cloud.js";
 
 const LINK_RETRY_DELAYS_MS = [700, 1500];
 const TRANSIENT_PROVIDER_ERROR = /(?:i\/o timeout|client\.timeout exceeded|context deadline exceeded|dial tcp[^\n]*timeout|tls handshake timeout|connection timed out|operation timed out|temporary failure in name resolution|no such host|connection reset by peer|unexpected eof)/i;
