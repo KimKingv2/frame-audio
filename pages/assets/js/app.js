@@ -23,11 +23,12 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
   const LOCAL_OPENLIST_STORAGE_KEY = "frame-audio-local-openlist-profile-v1";
   const LOCAL_OPENLIST_SESSION_STORAGE_KEY = "frame-audio-local-openlist-session-v1";
   const DEFAULT_LOCAL_OPENLIST_BASE_URL = "http://127.0.0.1:5244";
-  const PROVIDER_LABELS = { vps: "VPS Alist", worker: "OpenList Worker", "mobile-device": "Mobile Device Alist", local: "區域網路 OpenList" };
+  const PROVIDER_LABELS = { vps: "VPS Alist", worker: "OpenList Worker", "mobile-device": "Mobile Device Alist", "139": "中國移動雲盤 139", local: "區域網路 OpenList" };
   let serverProfiles = {
     vps: { baseUrl: "", hasCredentials: false, configured: false },
     worker: { baseUrl: "", hasCredentials: false, configured: false },
-    "mobile-device": { baseUrl: "", hasCredentials: false, configured: false }
+    "mobile-device": { baseUrl: "", hasCredentials: false, configured: false },
+    "139": { configured: false, status: "not_connected", displayLabel: "", expiresAt: null }
   };
   let localProfile = { baseUrl: DEFAULT_LOCAL_OPENLIST_BASE_URL, username: "" };
   let localSessionToken = "";
@@ -364,11 +365,11 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
   function selectedProviderFromStorage() {
     try {
       const value = localStorage.getItem(CONNECTION_PROVIDER_STORAGE_KEY);
-      return ["vps", "worker", "mobile-device", "local"].includes(value) ? value : "mobile-device";
+      return ["vps", "worker", "mobile-device", "139", "local"].includes(value) ? value : "mobile-device";
     } catch { return "mobile-device"; }
   }
   function applyActiveOpenListProvider(provider, persist = false) {
-    activeProvider = ["vps", "worker", "mobile-device", "local"].includes(provider) ? provider : "mobile-device";
+    activeProvider = ["vps", "worker", "mobile-device", "139", "local"].includes(provider) ? provider : "mobile-device";
     const profile = activeProvider === "local" ? localProfile : (serverProfiles[activeProvider] || {});
     const baseUrl = activeProvider === "local" ? String(profile.baseUrl || DEFAULT_LOCAL_OPENLIST_BASE_URL) : window.location.origin;
     activeBaseUrl = baseUrl || window.location.origin;
@@ -387,7 +388,9 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
     connected = activeProvider === "local" && Boolean(localSessionToken);
     if (label) label.textContent = activeProvider === "local"
       ? (localSessionToken ? name + " 已恢復登入" : name + " 等待登入")
-      : name + " 尚未測試";
+      : activeProvider === "139"
+        ? (serverProfiles["139"]?.status === "reauth_required" ? name + " 需要重新連結" : serverProfiles["139"]?.configured ? name + " 已連結" : name + " 尚未連結")
+        : name + " 尚未測試";
     updateLocalOpenListSessionUI();
     if (persist) {
       try { localStorage.setItem(CONNECTION_PROVIDER_STORAGE_KEY, activeProvider); } catch {}
@@ -397,6 +400,7 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
     const vps = serverProfiles.vps || {};
     const worker = serverProfiles.worker || {};
     const mobileDevice = serverProfiles["mobile-device"] || {};
+    const cloud139 = serverProfiles["139"] || {};
     const setValue = (id, value) => { const node = $("#" + id); if (node) node.value = String(value || ""); };
     setValue("local-openlist-base-url", localProfile.baseUrl || DEFAULT_LOCAL_OPENLIST_BASE_URL);
     setValue("local-openlist-username", localProfile.username || "");
@@ -412,11 +416,19 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
     renderServerStatus("vps-openlist-env-status", "VPS Alist", vps);
     renderServerStatus("worker-openlist-env-status", "OpenList Worker", worker);
     renderServerStatus("mobile-device-openlist-env-status", "Mobile Device Alist", mobileDevice);
+    const cloud139Status = $("#139-openlist-env-status");
+    if (cloud139Status) {
+      const stateLabel = cloud139.status === "connected" ? "已連結" : cloud139.status === "reauth_required" ? "需要重新連結" : cloud139.status === "unavailable" ? "狀態暫時不可讀取" : "尚未連結";
+      cloud139Status.textContent = "中國移動雲盤 139：" + stateLabel + (cloud139.displayLabel ? " · " + cloud139.displayLabel : "") + (cloud139.expiresAt ? " · 授權期限 " + new Date(cloud139.expiresAt).toLocaleString() : "");
+    }
+    const disconnect139 = $("#disconnect-139");
+    if (disconnect139) disconnect139.disabled = !cloud139.configured;
     const status = $("#provider-settings-status");
     if (status) {
       status.textContent = "VPS Alist：" + (vps.configured ? "已就緒" : "未設定完整") +
         "；OpenList Worker：" + (worker.configured ? "已就緒" : "未設定完整") +
         "；Mobile Device Alist：" + (mobileDevice.configured ? "已就緒" : "未設定完整") +
+        "；中國移動雲盤 139：" + (cloud139.status === "connected" ? "已連結" : cloud139.status === "reauth_required" ? "需要重新連結" : "未連結") +
         "；區域網路 OpenList：" + (localSessionToken ? "本分頁已登入" : "地址及帳號已在本機保存") +
         "。區域網路地址與帳號保存在此裝置；登入 Token 僅保存在目前分頁，密碼不保存。";
       status.className = "statusbox" + ((vps.configured || worker.configured || mobileDevice.configured) ? " ok" : "");
@@ -448,7 +460,8 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
       serverProfiles = {
         vps: data.profiles?.vps || { baseUrl: "", hasCredentials: false, configured: false },
         worker: data.profiles?.worker || { baseUrl: "", hasCredentials: false, configured: false },
-        "mobile-device": data.profiles?.["mobile-device"] || { baseUrl: "", hasCredentials: false, configured: false }
+        "mobile-device": data.profiles?.["mobile-device"] || { baseUrl: "", hasCredentials: false, configured: false },
+        "139": data.profiles?.["139"] || { configured: false, status: "not_connected", displayLabel: "", expiresAt: null }
       };
     } catch (cause) {
       loadFailure = cause?.name === "AbortError"
@@ -458,7 +471,8 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
       serverProfiles = {
         vps: { baseUrl: "", hasCredentials: false, configured: false },
         worker: { baseUrl: "", hasCredentials: false, configured: false },
-        "mobile-device": { baseUrl: "", hasCredentials: false, configured: false }
+        "mobile-device": { baseUrl: "", hasCredentials: false, configured: false },
+        "139": { configured: false, status: "unavailable", displayLabel: "", expiresAt: null }
       };
     } finally {
       window.clearTimeout(timeoutId);
@@ -523,8 +537,9 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
         applyActiveOpenListProvider("local", true);
         fillConnectionSettingsForm();
       } else {
-        if (!["vps", "worker", "mobile-device"].includes(targetProvider)) throw new Error("請選擇有效的音訊來源。");
+        if (!["vps", "worker", "mobile-device", "139"].includes(targetProvider)) throw new Error("請選擇有效的音訊來源。");
         if (!serverProfiles[targetProvider]?.configured) {
+          if (targetProvider === "139") throw new Error("尚未連結中國移動雲盤 139。請先使用 Firefox 擴充套件完成官方網頁授權匯入。");
           const names = {
             vps: "ALIST_VPS_API_BASE_URL + ALIST_VPS_USERNAME / ALIST_VPS_PASSWORD",
             worker: "OPENLIST_WORKER_API_BASE_URL + OPENLIST_WORKER_USERNAME / OPENLIST_WORKER_PASSWORD",
@@ -806,7 +821,7 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
       if (!info) {
         const fileInfoStartedAt = performance.now();
         log("VPS Alist /api/fs/get 開始");
-        info = await getOpenListFileInfo({ baseUrl: activeBaseUrl, path });
+        info = await getOpenListFileInfo({ baseUrl: activeBaseUrl, path, fileId: listedFile?.fileId || "" });
         openListInfoMs = Math.round(performance.now() - fileInfoStartedAt);
         log("VPS Alist /api/fs/get 完成：" + openListInfoMs + " ms；檔案大小 " +
           formatBytes(Number(info.size || 0)), "success");
@@ -929,6 +944,7 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
           path,
           sizeBytes: fileSize,
           modifiedAt: listedFile?.modified || info.modified || info.modified_at || null,
+          fileId: String(listedFile?.fileId || info.file_id || info.fileId || ""),
           signature: null
         },
         title,
@@ -1541,7 +1557,8 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
                     appendScanLog("下一首 /api/fs/get 前瞻預取開始：" + nextCandidate.path);
                     const promise = getOpenListFileInfo({
                       baseUrl: activeBaseUrl,
-                      path: nextCandidate.path
+                      path: nextCandidate.path,
+                      fileId: nextCandidate.item?.fileId || ""
                     }).then(info => {
                       const elapsedMs = Math.round(performance.now() - prefetchStartedAt);
                       appendScanLog("下一首 /api/fs/get 前瞻預取完成：" + nextCandidate.path +
