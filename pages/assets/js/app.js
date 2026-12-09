@@ -54,6 +54,34 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
   $("#save-switch-openlist")?.addEventListener("click", saveAndSwitchOpenList);
   $("#logout-local-openlist")?.addEventListener("click", logoutLocalOpenList);
   $("#test-storage")?.addEventListener("click", testCloudflareStorage);
+  $("#open-139-official")?.addEventListener("click", () => {
+    window.open("https://yun.139.com/w/", "_blank", "noopener,noreferrer");
+  });
+  $("#disconnect-139")?.addEventListener("click", async () => {
+    if (!window.confirm("要解除 FRAME Music 與中國移動雲盤 139 的連結嗎？現有 D1 曲庫與封面不會刪除，只會清除 139 授權及 fileId 快取。")) return;
+    const button = $("#disconnect-139");
+    if (button) button.disabled = true;
+    try {
+      const response = await fetch("/v1/139/authorization/import", {
+        method: "DELETE",
+        credentials: "same-origin",
+        cache: "no-store"
+      });
+      let data = {};
+      try { data = await response.json(); } catch {}
+      if (!response.ok || data.status !== "disconnected") {
+        throw new Error(data.error?.message || data.error || "解除 139 連結失敗。");
+      }
+      if (activeProvider === "139") applyActiveOpenListProvider("mobile-device", true);
+      await loadConnectionSettings();
+      setResult("已解除中國移動雲盤 139 連結。既有歌曲索引與封面保持不變。", "ok");
+    } catch (cause) {
+      setResult(cause.message || "解除 139 連結失敗。", "error");
+    } finally {
+      if (button) button.disabled = false;
+      fillConnectionSettingsForm();
+    }
+  });
   browseButton?.addEventListener("click", () => loadDirectory(pathInput.value.trim() || "/"));
 
   const views = {
