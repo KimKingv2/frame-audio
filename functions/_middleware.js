@@ -3,7 +3,7 @@ import { error } from "./_lib/api.js";
 export async function onRequest(context) {
   const { request, env } = context;
   const pathname = new URL(request.url).pathname;
-  if (!pathname.startsWith("/api/")) return context.next();
+  if (!pathname.startsWith("/api/") && !pathname.startsWith("/v1/") && !pathname.startsWith("/connect/")) return context.next();
 
   // Cloudflare Access authenticates the visitor at the edge and injects this
   // assertion after successful authentication. Browser Bearer values are
