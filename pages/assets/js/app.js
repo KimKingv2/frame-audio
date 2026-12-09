@@ -51,6 +51,7 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
   // This keeps the essential setup actions available even if another view
   // component encounters an initialization problem.
   $("#test-connection")?.addEventListener("click", testConnection);
+  $("#open-settings")?.addEventListener("click", () => { void loadConnectionSettings(); });
   $("#save-switch-openlist")?.addEventListener("click", saveAndSwitchOpenList);
   $("#logout-local-openlist")?.addEventListener("click", logoutLocalOpenList);
   $("#test-storage")?.addEventListener("click", testCloudflareStorage);
