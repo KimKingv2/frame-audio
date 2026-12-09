@@ -117,7 +117,7 @@ small{display:block;margin-top:18px;color:#8e8499;line-height:1.6}
       }
 
       const label = String(result.account?.displayLabel || "中國移動雲盤 139").slice(0, 64);
-      status.textContent = "已連結：" + label + "。可以關閉此頁並返回 FRAME Music。";
+      status.textContent = "已連結：" + label + "。返回 FRAME Music，重新開啟「連線設定」即可讀取最新狀態，再選擇 139 作為活動來源。";
       report(true, "", label);
     } catch {
       authorization = "";
