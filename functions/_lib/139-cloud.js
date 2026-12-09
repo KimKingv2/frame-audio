@@ -509,13 +509,13 @@ async function readCachedFileRef(env, path) {
 
 async function resolve139Path(env, credential, rawPath) {
   const path = cleanPath(rawPath);
-  if (path === "/") return { path, fileId: "root", fileType: "folder", name: "", size: 0 };
+  if (path === "/") return { path, fileId: "/", fileType: "folder", name: "", size: 0 };
   const direct = await readCachedFileRef(env, path);
   if (direct) return { path, fileId: String(direct.file_id), fileType: String(direct.file_type), name: String(direct.name), size: Number(direct.size_bytes) || 0, modified: direct.modified_at || null };
 
   const segments = path.split("/").filter(Boolean);
   let parentPath = "/";
-  let parentId = "root";
+  let parentId = "/";
   let resolved = null;
   for (let i = 0; i < segments.length; i++) {
     const targetName = segments[i];
