@@ -1,5 +1,5 @@
-import { error, json, readJson, requireAdmin } from "../../../../_lib/api.js";
-import { disconnect139, import139Authorization, Provider139Error } from "../../../../_lib/139-cloud.js";
+import { error, json, readJson, requireAdmin } from "../../../_lib/api.js";
+import { disconnect139, import139Authorization, Provider139Error } from "../../../_lib/139-cloud.js";
 
 function sameOrigin(request) {
   const origin = request.headers.get("origin");
