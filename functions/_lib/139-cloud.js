@@ -376,6 +376,20 @@ async function saveCredential(env, authorization, personalHost, status = "connec
   ).bind(encrypted, maskedLabel(parsed.accountName), personalHost, parsed.expiresAt, status).run();
 }
 
+async function saveLinkedCredentialAndResetFileRefs(env, authorization, personalHost) {
+  const parsed = parse139Authorization(authorization);
+  const encrypted = await encryptAuthorization(env, authorization);
+  // The account credential and the account-bound fileId/cursor cache change as
+  // one D1 batch. A failed cache clear must never leave old-account IDs active.
+  await env.DB.batch([
+    env.DB.prepare(
+      "INSERT INTO source_139_credential (id, credential_envelope, display_label, personal_cloud_host, expires_at, status, updated_at) VALUES (1, ?, ?, ?, ?, 'connected', CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET credential_envelope=excluded.credential_envelope, display_label=excluded.display_label, personal_cloud_host=excluded.personal_cloud_host, expires_at=excluded.expires_at, status=excluded.status, updated_at=CURRENT_TIMESTAMP"
+    ).bind(encrypted, maskedLabel(parsed.accountName), personalHost, parsed.expiresAt),
+    env.DB.prepare("DELETE FROM source_139_file_refs"),
+    env.DB.prepare("DELETE FROM source_139_page_cursors")
+  ]);
+}
+
 async function updateCredentialStatus(env, status) {
   if (!env.DB) return;
   await env.DB.prepare("UPDATE source_139_credential SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = 1")
@@ -436,13 +450,9 @@ export async function import139Authorization(env, authorization) {
     }
   }
   const personalHost = await routePolicy(current, parsed.accountName);
-  await saveCredential(env, current, personalHost, "connected");
-  // A new link may belong to a different 139 account. Clear stale IDs/cursors;
-  // existing FRAME catalogue rows and metadata remain untouched.
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM source_139_file_refs"),
-    env.DB.prepare("DELETE FROM source_139_page_cursors")
-  ]);
+  // A new link may belong to a different 139 account. Save it and clear stale
+  // IDs/cursors atomically; existing FRAME catalogue rows and metadata remain.
+  await saveLinkedCredentialAndResetFileRefs(env, current, personalHost);
   return {
     status: "connected",
     account: { displayLabel: maskedLabel(parsed.accountName), expiresAt: parsed.expiresAt }
@@ -624,6 +634,9 @@ export async function list139Directory(env, rawPath, page = 1, perPage = 100) {
 }
 
 export async function get139FileInfo(env, rawPath, requestedFileId = "") {
+  // The browser's historical fileId is intentionally not authoritative. Resolve
+  // from the current linked account's D1 path mapping to prevent cross-account IDs.
+  void requestedFileId;
   const path = cleanPath(rawPath);
   const credential = await activeCredential(env);
   // Only use a cached ID that still belongs to this path in the currently linked
