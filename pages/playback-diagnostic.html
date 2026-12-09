@@ -72,7 +72,7 @@
       <button class="btn" id="run-compare" disabled>至少選擇兩個來源後開始測試</button>
       <button class="btn secondary" id="reset-selection" type="button">清除選擇</button>
     </div>
-    <p class="notice safe">安全閘：載入頁面、讀取設定、勾選來源及輸入路徑都不會連接節點或中國移動雲盤。只有按下「開始測試」後，才會依序對勾選的 2～4 個來源發出 API 請求。</p>
+    <p class="notice safe">安全閘：載入頁面、讀取設定、勾選來源及輸入路徑都不會連接節點或中國移動雲盤。只有按下「開始測試」後，才會依序對勾選的 2～5 個來源發出 API 請求。</p>
     <p class="notice">按下測試後，所選來源只在本次診斷中視為臨時活動來源，不會修改播放器上次保存的活動來源。未勾選的來源完全不會被測試。測試包含 /api/fs/get 和音訊 Range，雲盤可能看到已選來源涉及的節點／瀏覽器網路出口 IP。</p>
     <p class="note">每個來源只測一個目錄列表、一個檔案資訊／下載連結及最多 64 KiB Range；不播放整首、不掃描曲庫、不寫入 D1／R2、不發送定時心跳。所有選取來源依序執行，避免多端同時搶頻寬。</p>
   </section>
@@ -133,7 +133,7 @@ import {
   }
   function refreshSelectionUI() {
     const choices=selected();
-    $("selection-count").textContent="已選 "+choices.length+" / 4 個來源（至少 2 個）";
+    $("selection-count").textContent="已選 "+choices.length+" / 5 個來源（至少 2 個）";
     $("run-compare").textContent=choices.length>=2
       ? "開始測試所選 "+choices.length+" 個來源"
       : "至少選擇兩個來源後開始測試";
@@ -143,6 +143,7 @@ import {
   }
   function isReady(id) {
     if(id==="local") return Boolean(state.local.baseUrl);
+    if(id==="139") return Boolean(state.profiles["139"]?.configured && state.profiles["139"]?.status === "connected");
     return Boolean(state.profiles[id]?.configured);
   }
   async function loadSettingsOnly() {
@@ -339,7 +340,7 @@ import {
   async function runComparison() {
     if(state.running)return;
     const choices=selected();
-    if(choices.length<2||choices.length>4||choices.some(id=>!isReady(id)))return;
+    if(choices.length<2||choices.length>5||choices.some(id=>!isReady(id)))return;
     let path;
     try{path=currentPath();}catch(error){$("summary").textContent=error.message;return;}
     if(choices.includes("local")&&(!$("username").value.trim()||!$("password").value)) {
@@ -386,7 +387,7 @@ import {
   document.querySelectorAll(".provider-choice").forEach(node=>node.addEventListener("change",()=>{
     const choices=selected();
     if(choices.length>5)node.checked=false;
-    if(choices.length>4)$("summary").textContent="最多可同時選擇四個來源。";
+    if(choices.length>5)$("summary").textContent="最多可同時選擇五個來源。";
     refreshSelectionUI();
   }));
   $("reset-selection").addEventListener("click",()=>{
