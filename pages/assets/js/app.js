@@ -459,7 +459,7 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
         "；中國移動雲盤 139：" + (cloud139.status === "connected" ? "已連結" : cloud139.status === "reauth_required" ? "需要重新連結" : "未連結") +
         "；區域網路 OpenList：" + (localSessionToken ? "本分頁已登入" : "地址及帳號已在本機保存") +
         "。區域網路地址與帳號保存在此裝置；登入 Token 僅保存在目前分頁，密碼不保存。";
-      status.className = "statusbox" + ((vps.configured || worker.configured || mobileDevice.configured) ? " ok" : "");
+      status.className = "statusbox" + ((vps.configured || worker.configured || mobileDevice.configured || cloud139.status === "connected") ? " ok" : "");
     }
     const active = $("#active-openlist-provider");
     if (active) active.value = activeProvider;
@@ -631,7 +631,10 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
           : "\\nPodcast D1：尚未初始化。請在 D1 執行 migrations/0002_podcasts.sql 後再開始 Podcast 掃描。") +
         (data.listeningSchemaReady
           ? "\\n收聽進度與報表資料表：已初始化。"
-          : "\\n收聽進度與報表資料表：尚未初始化，請執行 migrations/0003_listening.sql。"),
+          : "\\n收聽進度與報表資料表：尚未初始化，請執行 migrations/0003_listening.sql。") +
+        (data.china139SchemaReady
+          ? "\\n中國移動雲盤 139：D1 授權與檔案 ID 快取資料表已初始化。"
+          : "\\n中國移動雲盤 139：尚未初始化，請執行 migrations/0006_139_source.sql。"),
         data.podcastSchemaReady ? "ok" : "");
     } catch (cause) {
       setStorageResult(cause.message || "Cloudflare 儲存連線失敗。", "error");
