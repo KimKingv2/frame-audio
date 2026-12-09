@@ -270,7 +270,7 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
 
   function setCurrentFolderAsRoot(input, label) {
     if (!activePath || !activePath.startsWith("/")) {
-      setResult("請先在 VPS Alist 目錄瀏覽器中開啟要設定的資料夾。", "error");
+      setResult("請先在目前活動來源的目錄瀏覽器中開啟要設定的資料夾。", "error");
       return;
     }
     input.value = activePath;
@@ -566,6 +566,9 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
         fillConnectionSettingsForm();
       } else {
         if (!["vps", "worker", "mobile-device", "139"].includes(targetProvider)) throw new Error("請選擇有效的音訊來源。");
+        if (targetProvider === "139" && serverProfiles["139"]?.status === "reauth_required") {
+          throw new Error("中國移動雲盤 139 授權需要重新連結。請重新登入 139 官網，再使用 Firefox 擴充套件擷取新授權。");
+        }
         if (!serverProfiles[targetProvider]?.configured) {
           if (targetProvider === "139") throw new Error("尚未連結中國移動雲盤 139。請先使用 Firefox 擴充套件完成官方網頁授權匯入。");
           const names = {
@@ -815,7 +818,7 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
       try { onLog(message, level); } catch {}
     };
     if (!connected) {
-      const message = "請先測試 VPS Alist 連線並讀取目錄。";
+      const message = "請先測試目前活動來源連線並讀取目錄。";
       if (!silent) setResult(message, "error");
       return { ok: false, error: message };
     }
@@ -837,7 +840,7 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
       let openListInfoMs = 0;
       const preloadedFileInfo = options.preloadedFileInfo || null;
       if (preloadedFileInfo && preloadedFileInfo.path === path) {
-        log("等待前瞻預取的 VPS Alist /api/fs/get：" + path);
+        log("等待目前活動來源的檔案資訊預取：" + path);
         const preloadResult = await preloadedFileInfo.promise;
         if (preloadResult?.ok) {
           info = preloadResult.info;
@@ -851,15 +854,15 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
       }
       if (!info) {
         const fileInfoStartedAt = performance.now();
-        log("VPS Alist /api/fs/get 開始");
+        log("目前活動來源檔案資訊請求開始");
         info = await getOpenListFileInfo({ baseUrl: activeBaseUrl, path, fileId: listedFile?.fileId || "" });
         openListInfoMs = Math.round(performance.now() - fileInfoStartedAt);
-        log("VPS Alist /api/fs/get 完成：" + openListInfoMs + " ms；檔案大小 " +
+        log("目前活動來源檔案資訊完成：" + openListInfoMs + " ms；檔案大小 " +
           formatBytes(Number(info.size || 0)), "success");
       }
       if (info.is_dir) throw new Error("選取的項目是資料夾，請選擇音訊檔案。");
       const fileSize = Number(info.size || 0);
-      if (!Number.isSafeInteger(fileSize) || fileSize <= 0) throw new Error("VPS Alist 沒有提供有效的檔案大小。");
+      if (!Number.isSafeInteger(fileSize) || fileSize <= 0) throw new Error("目前活動來源沒有提供有效的檔案大小。");
       if (typeof options.onFileInfoReady === "function") {
         try { options.onFileInfoReady(info); }
         catch (error) { log("啟動下一首檔案資訊預取失敗：" + (error.message || error), "warning"); }
@@ -1287,7 +1290,7 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
     const pauseButton = $("#scan-pause");
     if (scanRunning) return;
     if (!connected) {
-      setResult("請先測試 VPS Alist 連線，並讀取要索引的音樂根目錄。", "error");
+      setResult("請先測試目前活動來源連線，並讀取要索引的音樂根目錄。", "error");
       return;
     }
     if (!cloudflareStorageReady) {
@@ -1948,7 +1951,7 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
       });
       const fileSize = Number(info.size || 0);
       if (!Number.isSafeInteger(fileSize) || fileSize <= 0) {
-        throw new Error("VPS Alist 沒有提供有效的檔案大小。");
+        throw new Error("目前活動來源沒有提供有效的檔案大小。");
       }
       const chunk = 65536;
       const offsets = [...new Set([
