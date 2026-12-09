@@ -236,7 +236,6 @@ async function signed139Post(url, authorization, bodyString, timeoutMs = 20000, 
         ...common,
         "Caller": "web",
         "Cms-Device": "default",
-        "Mcloud-Route": "001",
         "X-Yun-Api-Version": "v1",
         "X-Yun-App-Channel": "10000034",
         "X-Yun-Channel-Source": "10000034",
@@ -429,7 +428,7 @@ export async function get139ConnectionStatus(env) {
       expiresAt: Number(row.expires_at) || null
     };
   } catch (cause) {
-    return { configured: false, status: "unavailable", displayLabel: "", expiresAt: null, error: cause.message };
+    return { configured: false, status: "unavailable", displayLabel: "", expiresAt: null };
   }
 }
 
