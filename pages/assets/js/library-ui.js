@@ -1,4 +1,4 @@
-import { getOpenListFileInfo } from "./openlist-client.js?v=20261117-download-native1";
+import { getOpenListFileInfo } from "./openlist-client.js?v=20261209-139-cloud";
 import { parseSynchronizedLyrics } from "./player-effects.js?v=20261111-sylt-ms1";
 import { readCatalogCache, openCatalogCache, clearCatalogStore, putCatalogBatch, writeCatalogMeta } from "./catalog-cache.js?v=20261116-progress-phases1";
 
@@ -1101,7 +1101,7 @@ export function initLibraryUI(options = {}) {
   async function downloadTrack(item) {
     const config=getConfig();
     if(!config.connected||!config.storageReady||!config.baseUrl) {
-      throw new Error("請先連線並測試目前活動的 OpenList 來源，再下載歌曲。");
+      throw new Error("請先連線並測試目前活動的音訊來源，再下載歌曲。");
     }
     const path=String(pathOf(item)||"").trim();
     if(!path.startsWith("/")||path.includes(String.fromCharCode(0))||path.split("/").some(part=>part==="."||part==="..")) {
@@ -1110,10 +1110,10 @@ export function initLibraryUI(options = {}) {
     const info=await getOpenListFileInfo({baseUrl:config.baseUrl,path,fileId:item.file?.fileId||"",timeoutMs:180000});
     if(!info||info.is_dir)throw new Error("選取的項目不是歌曲檔案。");
     const filename=fileNameOf(item)||String(info.name||"").trim()||"audio";
-    if(!info.download_url)throw new Error("目前 OpenList 來源沒有提供可用的原生下載連結。請重新測試連線後再試。");
+    if(!info.download_url)throw new Error("目前活動來源沒有提供可用的原生下載連結。請重新測試連線後再試。");
     let target;
     try{target=new URL(String(info.download_url));}
-    catch{throw new Error("OpenList 回傳的下載網址格式不正確。");}
+    catch{throw new Error("目前活動來源回傳的下載網址格式不正確。");}
     if(!["http:","https:"].includes(target.protocol)||target.username||target.password)throw new Error("下載網址格式不受支援。");
     const frameName="frame-audio-download-target";
     let frame=document.querySelector('iframe[name="'+frameName+'"]');
@@ -1789,7 +1789,7 @@ export function initLibraryUI(options = {}) {
     if(typeof options.reindexMusic!=="function"){if(status){status.hidden=false;status.textContent="目前無法啟動單曲索引。";}return;}
     const credentials=getConfig();
     if(!credentials.connected||!credentials.storageReady){
-      if(status){status.hidden=false;status.textContent="請先連接 VPS Alist，並測試 Cloudflare D1 / R2。";}
+      if(status){status.hidden=false;status.textContent="請先連接目前活動的音訊來源，並測試 Cloudflare D1 / R2。";}
       return;
     }
     const approved=window.confirm(
@@ -2963,7 +2963,7 @@ export function initLibraryUI(options = {}) {
     if(!newPath.startsWith("/")||newPath.includes("\0")){if(status)status.textContent="路徑必須以 / 開頭，且不能包含空字元。";return;}
     if(button)button.disabled=true;if(status)status.textContent="正在單獨更新索引："+newPath;
     try{
-      const cfg=getConfig();if(!cfg.connected||!cfg.storageReady)throw new Error("請先測試伺服器端 VPS Alist 與 Cloudflare 連線。");
+      const cfg=getConfig();if(!cfg.connected||!cfg.storageReady)throw new Error("請先測試目前活動的音訊來源與 Cloudflare 連線。");
       const result=entry.itemType==="track"?await options.reindexMusic?.(newPath):await options.reindexPodcast?.(newPath);
       if(!result?.ok)throw new Error(result?.error||"索引未成功。");
       if(newPath!==entry.path){
