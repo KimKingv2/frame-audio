@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#15131d">
-<title>FRAME Audio｜四來源速度比較</title>
+<title>FRAME Audio｜五來源速度比較</title>
 <style>
 :root{color-scheme:dark;background:#15131d;color:#eee9f6;font:14px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif;--line:#cbb2ee25;--muted:#9c93aa;--accent:#c5a8ef}
 *{box-sizing:border-box}body{margin:0;padding:22px 16px 64px;background:radial-gradient(ellipse at 50% -20%,#815da51d,transparent 55%),#15131d;color:#eee9f6}.wrap{max-width:1040px;margin:auto}
@@ -26,9 +26,9 @@
 <div class="wrap">
   <div class="top"><div class="brand">FRAME <b>Audio</b> / CONNECTION BENCHMARK</div><a class="back" href="/">← 返回播放器</a></div>
   <section class="hero">
-    <div class="eyebrow">FOUR PROVIDERS · SIDE-BY-SIDE</div>
-    <h1>四來源連線速度比較</h1>
-    <div class="sub">VPS Alist、OpenList Worker、Mobile Device Alist、區域網路 OpenList。可勾選 2～4 個來源，以相同音訊路徑依序測試。</div>
+    <div class="eyebrow">FIVE PROVIDERS · SIDE-BY-SIDE</div>
+    <h1>五來源連線速度比較</h1>
+    <div class="sub">VPS Alist、OpenList Worker、Mobile Device Alist、中國移動雲盤 139、區域網路 OpenList。可勾選 2～5 個來源，以相同音訊路徑依序測試。</div>
   </section>
 
   <section class="card">
@@ -50,12 +50,16 @@
         <div class="source-head"><span class="source-title"><input type="checkbox" value="mobile-device" class="provider-choice"><span>Mobile Device Alist</span></span><span class="tag" id="status-mobile-device">讀取設定中</span></div>
         <div class="status" id="detail-mobile-device">Cloudflare Pages Variable + Secret</div>
       </label>
+      <label class="source" id="card-139">
+        <div class="source-head"><span class="source-title"><input type="checkbox" value="139" class="provider-choice"><span>中國移動雲盤 139</span></span><span class="tag" id="status-139">讀取設定中</span></div>
+        <div class="status" id="detail-139">官網 Authorization 已連結後才可測試</div>
+      </label>
       <label class="source" id="card-local">
         <div class="source-head"><span class="source-title"><input type="checkbox" value="local" class="provider-choice"><span>區域網路 OpenList</span></span><span class="tag" id="status-local">讀取設定中</span></div>
         <div class="status" id="detail-local">瀏覽器直連；帳號密碼只在測試時輸入</div>
       </label>
     </div>
-    <div class="count" id="selection-count">已選 0 / 4 個來源</div>
+    <div class="count" id="selection-count">已選 0 / 5 個來源</div>
     <div class="field">
       <label for="path">所有選取來源都存在的音訊完整路徑</label>
       <input id="path" autocomplete="off" spellcheck="false" placeholder="/資料夾/專輯/歌曲.flac">
@@ -77,14 +81,14 @@
     <h2 style="font-size:15px;margin:0 0 12px">比較結果</h2>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>測試階段</th><th id="result-heading-a" data-result-column="a">來源 1</th><th id="result-heading-b" data-result-column="b" hidden>來源 2</th><th id="result-heading-c" data-result-column="c" hidden>來源 3</th><th id="result-heading-d" data-result-column="d" hidden>來源 4</th></tr></thead>
+        <thead><tr><th>測試階段</th><th id="result-heading-a" data-result-column="a">來源 1</th><th id="result-heading-b" data-result-column="b" hidden>來源 2</th><th id="result-heading-c" data-result-column="c" hidden>來源 3</th><th id="result-heading-d" data-result-column="d" hidden>來源 4</th><th id="result-heading-e" data-result-column="e" hidden>來源 5</th></tr></thead>
         <tbody>
-          <tr><td>目錄列表<br><span class="muted">/api/fs/list</span></td><td id="a-list" data-result-column="a" class="muted">尚未測試</td><td id="b-list" data-result-column="b" class="muted" hidden>尚未測試</td><td id="c-list" data-result-column="c" class="muted" hidden>尚未測試</td><td id="d-list" data-result-column="d" class="muted" hidden>尚未測試</td></tr>
-          <tr><td>檔案資訊／取鏈<br><span class="muted">/api/fs/get</span></td><td id="a-info" data-result-column="a" class="muted">尚未測試</td><td id="b-info" data-result-column="b" class="muted" hidden>尚未測試</td><td id="c-info" data-result-column="c" class="muted" hidden>尚未測試</td><td id="d-info" data-result-column="d" class="muted" hidden>尚未測試</td></tr>
-          <tr><td>服務端上游耗時<br><span class="muted">Pages → 節點</span></td><td id="a-upstream" data-result-column="a" class="muted">尚未測試</td><td id="b-upstream" data-result-column="b" class="muted" hidden>尚未測試</td><td id="c-upstream" data-result-column="c" class="muted" hidden>尚未測試</td><td id="d-upstream" data-result-column="d" class="muted" hidden>尚未測試</td></tr>
-          <tr><td>音訊 Range 標頭</td><td id="a-range-head" data-result-column="a" class="muted">尚未測試</td><td id="b-range-head" data-result-column="b" class="muted" hidden>尚未測試</td><td id="c-range-head" data-result-column="c" class="muted" hidden>尚未測試</td><td id="d-range-head" data-result-column="d" class="muted" hidden>尚未測試</td></tr>
-          <tr><td>首段資料<br><span class="muted">最多 64 KiB</span></td><td id="a-range-data" data-result-column="a" class="muted">尚未測試</td><td id="b-range-data" data-result-column="b" class="muted" hidden>尚未測試</td><td id="c-range-data" data-result-column="c" class="muted" hidden>尚未測試</td><td id="d-range-data" data-result-column="d" class="muted" hidden>尚未測試</td></tr>
-          <tr><td>總耗時</td><td id="a-total" data-result-column="a" class="muted">尚未測試</td><td id="b-total" data-result-column="b" class="muted" hidden>尚未測試</td><td id="c-total" data-result-column="c" class="muted" hidden>尚未測試</td><td id="d-total" data-result-column="d" class="muted" hidden>尚未測試</td></tr>
+          <tr><td>目錄列表<br><span class="muted">/api/fs/list</span></td><td id="a-list" data-result-column="a" class="muted">尚未測試</td><td id="b-list" data-result-column="b" class="muted" hidden>尚未測試</td><td id="c-list" data-result-column="c" class="muted" hidden>尚未測試</td><td id="d-list" data-result-column="d" class="muted" hidden>尚未測試</td><td id="e-list" data-result-column="e" class="muted" hidden>尚未測試</td></tr>
+          <tr><td>檔案資訊／取鏈<br><span class="muted">/api/fs/get</span></td><td id="a-info" data-result-column="a" class="muted">尚未測試</td><td id="b-info" data-result-column="b" class="muted" hidden>尚未測試</td><td id="c-info" data-result-column="c" class="muted" hidden>尚未測試</td><td id="d-info" data-result-column="d" class="muted" hidden>尚未測試</td><td id="e-info" data-result-column="e" class="muted" hidden>尚未測試</td></tr>
+          <tr><td>服務端上游耗時<br><span class="muted">Pages → 節點</span></td><td id="a-upstream" data-result-column="a" class="muted">尚未測試</td><td id="b-upstream" data-result-column="b" class="muted" hidden>尚未測試</td><td id="c-upstream" data-result-column="c" class="muted" hidden>尚未測試</td><td id="d-upstream" data-result-column="d" class="muted" hidden>尚未測試</td><td id="e-upstream" data-result-column="e" class="muted" hidden>尚未測試</td></tr>
+          <tr><td>音訊 Range 標頭</td><td id="a-range-head" data-result-column="a" class="muted">尚未測試</td><td id="b-range-head" data-result-column="b" class="muted" hidden>尚未測試</td><td id="c-range-head" data-result-column="c" class="muted" hidden>尚未測試</td><td id="d-range-head" data-result-column="d" class="muted" hidden>尚未測試</td><td id="e-range-head" data-result-column="e" class="muted" hidden>尚未測試</td></tr>
+          <tr><td>首段資料<br><span class="muted">最多 64 KiB</span></td><td id="a-range-data" data-result-column="a" class="muted">尚未測試</td><td id="b-range-data" data-result-column="b" class="muted" hidden>尚未測試</td><td id="c-range-data" data-result-column="c" class="muted" hidden>尚未測試</td><td id="d-range-data" data-result-column="d" class="muted" hidden>尚未測試</td><td id="e-range-data" data-result-column="e" class="muted" hidden>尚未測試</td></tr>
+          <tr><td>總耗時</td><td id="a-total" data-result-column="a" class="muted">尚未測試</td><td id="b-total" data-result-column="b" class="muted" hidden>尚未測試</td><td id="c-total" data-result-column="c" class="muted" hidden>尚未測試</td><td id="d-total" data-result-column="d" class="muted" hidden>尚未測試</td><td id="e-total" data-result-column="e" class="muted" hidden>尚未測試</td></tr>
         </tbody>
       </table>
     </div>
@@ -107,9 +111,9 @@ import {
   const $ = id => document.getElementById(id);
   const PROVIDER_KEY = "frame-audio-active-openlist-provider";
   const LOCAL_KEY = "frame-audio-local-openlist-profile-v1";
-  const LABELS = { vps:"VPS Alist", worker:"OpenList Worker", "mobile-device":"Mobile Device Alist", local:"區域網路 OpenList" };
+  const LABELS = { vps:"VPS Alist", worker:"OpenList Worker", "mobile-device":"Mobile Device Alist", "139":"中國移動雲盤 139", local:"區域網路 OpenList" };
   const state = { active:"vps", profiles:{}, local:{baseUrl:""}, loading:true, running:false };
-  const RESULT_COLUMNS = ["a","b","c","d"];
+  const RESULT_COLUMNS = ["a","b","c","d","e"];
   const RESULT_ROWS = ["list","info","upstream","range-head","range-data","total"];
   const selected = () => [...document.querySelectorAll(".provider-choice:checked")].map(node=>node.value);
   const fmt = ms => Number.isFinite(ms) ? Math.round(ms)+" ms" : "—";
@@ -133,7 +137,7 @@ import {
     $("run-compare").textContent=choices.length>=2
       ? "開始測試所選 "+choices.length+" 個來源"
       : "至少選擇兩個來源後開始測試";
-    $("run-compare").disabled=state.loading||state.running||choices.length<2||choices.length>4||choices.some(id=>!isReady(id));
+    $("run-compare").disabled=state.loading||state.running||choices.length<2||choices.length>5||choices.some(id=>!isReady(id));
     $("local-login-fields").hidden=!choices.includes("local");
     for(const id of Object.keys(LABELS)) $("card-"+id).classList.toggle("selected",choices.includes(id));
   }
@@ -171,6 +175,13 @@ import {
       checkbox.disabled=!ready;
       if(state.active===id) setTag("status-"+id,ready?"目前活動 · 已配置":"目前活動 · 未配置",ready?"":"warn");
     }
+    const cloud139=state.profiles["139"]||{};
+    const cloud139Ready=Boolean(cloud139.configured&&cloud139.status==="connected");
+    setTag("status-139",cloud139.status==="reauth_required"?"需要重新連結":cloud139Ready?"已連結":"未連結",cloud139Ready?"":"warn");
+    $("detail-139").textContent=cloud139Ready
+      ? "已連結 "+String(cloud139.displayLabel||"中國移動雲盤 139")+"；只有按下開始測試後才會發出列表／取鏈／Range 請求。"
+      : cloud139.status==="reauth_required" ? "139 授權已過期或被拒絕；請重新登入官網並用 Firefox 擴充套件擷取。" : "尚未連結 139 官網授權；不會自動測試。";
+    document.querySelector('.provider-choice[value="139"]').disabled=!cloud139Ready;
     const lanReady=Boolean(state.local.baseUrl);
     setTag("status-local",lanReady?(state.active==="local"?"目前活動 · 已保存地址":"已保存地址"):"尚未設定",lanReady?"":"warn");
     $("detail-local").textContent=lanReady
@@ -374,7 +385,7 @@ import {
   }
   document.querySelectorAll(".provider-choice").forEach(node=>node.addEventListener("change",()=>{
     const choices=selected();
-    if(choices.length>4)node.checked=false;
+    if(choices.length>5)node.checked=false;
     if(choices.length>4)$("summary").textContent="最多可同時選擇四個來源。";
     refreshSelectionUI();
   }));
