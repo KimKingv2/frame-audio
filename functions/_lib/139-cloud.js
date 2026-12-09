@@ -169,10 +169,40 @@ function safeDirectUrl(value) {
 
 async function readResponseText(response) {
   const length = Number(response.headers.get("content-length") || 0);
-  if (Number.isFinite(length) && length > MAX_RESPONSE_BYTES) throw new Provider139Error("139 API 回應超過大小限制。");
-  const text = await response.text();
-  if (new TextEncoder().encode(text).byteLength > MAX_RESPONSE_BYTES) throw new Provider139Error("139 API 回應超過大小限制。");
-  return text;
+  if (Number.isFinite(length) && length > MAX_RESPONSE_BYTES) {
+    try { await response.body?.cancel(); } catch {}
+    throw new Provider139Error("139 API 回應超過大小限制。");
+  }
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      if (!part.value?.byteLength) continue;
+      total += part.value.byteLength;
+      if (total > MAX_RESPONSE_BYTES) {
+        try { await reader.cancel(); } catch {}
+        throw new Provider139Error("139 API 回應超過大小限制。");
+      }
+      chunks.push(part.value);
+    }
+  } finally {
+    try { reader.releaseLock(); } catch {}
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new Provider139Error("139 API 回應文字編碼不正確。");
+  }
 }
 
 async function signed139Post(url, authorization, bodyString, timeoutMs = 20000, requestMode = "personal") {
