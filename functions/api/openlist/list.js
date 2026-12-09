@@ -17,8 +17,13 @@ export async function onRequestPost({ request, env }) {
     return error("OpenList per_page 必須介於 1 到 500。", 400);
   }
 
-  const provider = ["vps", "worker", "mobile-device"].includes(String(body.provider || "")) ? String(body.provider) : "";
-  if (!provider) return error("請明確指定目前活動的 VPS、Worker 或 Mobile Device 來源。", 400);
+  const requestedProvider = String(body.provider || "");
+  if (requestedProvider === "139") {
+    try { return json(await list139Directory(env, body.path, page, perPage)); }
+    catch (cause) { return respond139Error(cause); }
+  }
+  const provider = ["vps", "worker", "mobile-device"].includes(requestedProvider) ? requestedProvider : "";
+  if (!provider) return error("請明確指定目前活動的 VPS、Worker、Mobile Device 或 139 來源。", 400);
   const result = await postOpenList(env, "list", {
     path: body.path,
     password: "",
