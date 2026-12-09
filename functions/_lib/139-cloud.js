@@ -1,6 +1,6 @@
-import { error, json, isObject } from "./api.js";
+import { error, isObject } from "./api.js";
 
-const PROVIDER_ID = "139";
+export const PERSONAL_NEW_ROOT_ID = "/";
 const ROUTE_POLICY_URL = "https://user-njs.yun.139.com/user/route/qryRoutePolicy";
 const TOKEN_REFRESH_URL = "https://aas.caiyun.feixin.10086.cn:443/tellin/authTokenRefresh.do";
 const MAX_AUTHORIZATION_LENGTH = 8192;
@@ -509,13 +509,13 @@ async function readCachedFileRef(env, path) {
 
 async function resolve139Path(env, credential, rawPath) {
   const path = cleanPath(rawPath);
-  if (path === "/") return { path, fileId: "/", fileType: "folder", name: "", size: 0 };
+  if (path === "/") return { path, fileId: PERSONAL_NEW_ROOT_ID, fileType: "folder", name: "", size: 0 };
   const direct = await readCachedFileRef(env, path);
   if (direct) return { path, fileId: String(direct.file_id), fileType: String(direct.file_type), name: String(direct.name), size: Number(direct.size_bytes) || 0, modified: direct.modified_at || null };
 
   const segments = path.split("/").filter(Boolean);
   let parentPath = "/";
-  let parentId = "/";
+  let parentId = PERSONAL_NEW_ROOT_ID;
   let resolved = null;
   for (let i = 0; i < segments.length; i++) {
     const targetName = segments[i];
