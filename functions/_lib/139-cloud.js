@@ -151,7 +151,7 @@ function safePersonalHost(value) {
     host === "10086.cn" || host.endsWith(".10086.cn") ||
     host === "139.com" || host.endsWith(".139.com");
   if (!allowed || url.protocol !== "https:" || url.username || url.password ||
-      (url.port && url.port !== "443") || url.search || url.hash) {
+      (url.port && url.port !== "443") || url.pathname !== "/" || url.search || url.hash) {
     throw new Provider139Error("139 個人雲端主機未通過 HTTPS 網域檢查。", 502, "INVALID_UPSTREAM_HOST");
   }
   return url.origin;
@@ -244,6 +244,10 @@ async function routePolicy(authorization, accountName) {
   return safePersonalHost(route.httpsUrl);
 }
 
+function xmlEscape(value) {
+  return String(value || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+}
+
 function parseXmlTag(xml, tag) {
   const match = String(xml || "").match(new RegExp("<" + tag + ">\\s*([\\s\\S]*?)\\s*</" + tag + ">", "i"));
   if (!match) return "";
@@ -252,8 +256,8 @@ function parseXmlTag(xml, tag) {
 }
 
 async function refreshAuthorization(authorization, parsed) {
-  const xml = "<root><token>" + parsed.token.replace(/[<>&]/g, "") +
-    "</token><account>" + parsed.accountName.replace(/[<>&]/g, "") +
+  const xml = "<root><token>" + xmlEscape(parsed.token) +
+    "</token><account>" + xmlEscape(parsed.accountName) +
     "</account><clienttype>656</clienttype></root>";
   let response;
   try {
@@ -274,7 +278,7 @@ async function refreshAuthorization(authorization, parsed) {
   }
   const token = parseXmlTag(body, "token");
   if (!token || /[\r\n]/.test(token)) throw new Provider139Error("139 授權刷新回應缺少新 Token。", 502, "REFRESH_FAILED");
-  const next = btoa(parsed.prefix + ":" + parsed.accountName + ":" + token);
+  const next = bytesToB64(new TextEncoder().encode(parsed.prefix + ":" + parsed.accountName + ":" + token));
   const nextParsed = parse139Authorization(next);
   return { authorization: next, parsed: nextParsed };
 }
@@ -540,7 +544,7 @@ async function getCursorForPage(env, credential, path, folderId, wantedPage, pag
   for (let page = 1; page < wantedPage; page++) {
     const result = await fetch139ListPage(env, credential, path, folderId, cursor, pageSize);
     cursor = result.nextCursor;
-    if (!cursor) return "";
+    if (!cursor) return null;
     await env.DB.prepare(
       "INSERT INTO source_139_page_cursors (path, folder_file_id, page_number, cursor, updated_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP) ON CONFLICT(path, folder_file_id, page_number) DO UPDATE SET cursor=excluded.cursor, updated_at=CURRENT_TIMESTAMP"
     ).bind(path, folderId, page + 1, cursor).run();
@@ -557,6 +561,7 @@ export async function list139Directory(env, rawPath, page = 1, perPage = 100) {
   const folder = await resolve139Path(env, credential, path);
   if (folder.fileType !== "folder") throw new Provider139Error("選取的 139 路徑不是資料夾。", 400, "NOT_A_FOLDER");
   const cursor = await getCursorForPage(env, credential, path, folder.fileId, safePage, pageSize);
+  if (cursor === null) return { code: 200, message: "success", data: { content: [], total: (safePage - 1) * pageSize, page: safePage, per_page: pageSize, has_more: false } };
   const result = await fetch139ListPage(env, credential, path, folder.fileId, cursor, pageSize);
   const content = result.items.map(item => ({
     name: item.name,
