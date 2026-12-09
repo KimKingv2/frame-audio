@@ -1,11 +1,12 @@
-# FRAME Audio - Four mutually exclusive sources
+# FRAME Audio - Five mutually exclusive sources
 
-FRAME Audio has four possible sources that share one D1 catalogue and R2 artwork store:
+FRAME Audio has five possible sources that share one D1 catalogue and R2 artwork store:
 
 1. **VPS Alist** - Pages Functions proxy.
 2. **OpenList Worker** - Pages Functions proxy.
 3. **Mobile Device Alist** - Pages Functions proxy.
-4. **LAN OpenList** - browser direct to a device on the same LAN or through a private VPN route.
+4. **China Mobile 139 Personal New** - official web-session Authorization imported through a Firefox extension, encrypted in D1, and used by the dedicated 139 Personal New adapter.
+5. **LAN OpenList** - browser direct to a device on the same LAN or through a private VPN route.
 
 ## Active-source isolation
 
@@ -15,10 +16,10 @@ FRAME Audio has four possible sources that share one D1 catalogue and R2 artwork
 - At startup only the saved active server-side provider may be tested. If LAN is active, the page waits for username/password login from a user gesture.
 - An unconfigured active server provider is reported unavailable; the app does not silently fall back to a different provider.
 - The settings endpoint reads environment bindings and returns endpoint configuration plus a credential-present flag; it does not contact any Alist/OpenList node.
-- All three server sources require dedicated username/password Secrets and automatically call `/api/auth/login`. Static API Token authentication and its environment-variable fallbacks have been removed.
+- VPS / Worker / Mobile Device require dedicated username/password Secrets and automatically call `/api/auth/login`. China Mobile 139 does not use those passwords: it uses a separate Authorization captured from the official web session and encrypted with AES-256-GCM in D1. Static API Token authentication and its environment-variable fallbacks have been removed.
 - Provider JWTs are cached in the shared `MEDIA_AUTH_TOKEN_CACHE` KV binding with an expiry TTL, plus per-isolate memory. The generic cache prefix is `media-platform:provider-auth:v1`; separate media applications can reuse cached logins only when provider identity, base URL, username, key derivation and `Client-Id: media-platform-server-{provider}` all match. No credentials or JWTs are returned to browser JavaScript. The Mobile Device provider identity is `mobile-device`, and its stable Client-Id is `media-platform-server-mobile-device`.
-- The diagnostic page lists all four providers without probing them. Users can select any 2–4 providers, including all four; only after the explicit Start test button is pressed are those selected providers temporarily activated for this diagnostic run, one at a time. The saved app-wide active provider is not changed. Unselected providers receive no API requests.
-- VPS, Worker and Mobile Device requests include the explicit active provider ID. Unknown IDs are rejected rather than defaulting to VPS.
+- The diagnostic page lists all five providers without probing them. Users can select any 2–5 providers, including all five; the 139 checkbox is enabled only when a valid link is present. Only after the explicit Start test button is pressed are the selected providers temporarily activated for this diagnostic run, one at a time. The saved app-wide active provider is not changed. Unselected providers receive no API requests.
+- VPS, Worker, Mobile Device and 139 requests include the explicit active provider ID. Unknown IDs are rejected rather than defaulting to VPS. The 139 adapter alone calls Personal New `/file/list` and `/file/getDownloadUrl`; it does not use the existing Alist/OpenList service-account login.
 - Outside an explicitly started comparison, no inactive source receives list/get/login/range requests or next-track prefetch requests. During a comparison, only the 2–4 explicitly selected providers are contacted, in sequence; all remaining providers are untouched.
 
 ## Cloudflare Preview / Production values
@@ -57,11 +58,22 @@ HTML5 Audio still reads the active source's returned `raw_url` directly; Pages d
 
 ## Shared catalogue behavior
 
-All four sources share the same Music and Podcast root paths, D1 tracks/folders/podcasts/scan checkpoints/listening history, and R2 artwork. Verify that each exposes the same absolute path layout before indexing or playing. Switching sources does not clear or rebuild D1/R2.
+All five sources share the same Music and Podcast root paths, D1 tracks/folders/podcasts/scan checkpoints/listening history, and R2 artwork. Verify that each exposes the same absolute path layout before indexing or playing. Switching sources does not clear or rebuild D1/R2.
 
 
 ## Browser LAN troubleshooting
 
 - `/lan-access-diagnostic.html` separates the browser permission state, a no-auth `GET /api/public/settings`, and the credentialed `POST /api/auth/login` preflight path.
-- The diagnostic page performs no provider requests on page load. Each local request requires an explicit click. It does not read files, create download links, or contact the cloud-drive provider.
+- The diagnostic page performs no provider requests on page load. The 139 connection status is read from the same-origin settings endpoint only; no 139 list/get/refresh request is made until the user explicitly selects 139 and starts the comparison. Each LAN request requires an explicit click. The page does not read files from unselected sources or scan the catalogue.
 - Login diagnostics never print or persist the username, password, or returned JWT.
+
+
+## China Mobile 139 Personal New
+
+- The 139 connection is independent from the VPS / Worker / Mobile Device Alist credentials. Link it from the Music settings card using the Firefox 139 capture extension.
+- The extension only captures the Basic Authorization value from the selected official 139 tab after the user explicitly arms capture. It does not collect passwords, OTPs, Cookies or unrelated request headers.
+- Pages Functions validates the Authorization with a read-only route-policy request, encrypts it with AES-256-GCM using the Cloudflare Secret `FRAME_139_CREDENTIAL_KEY`, and stores the envelope in the additive D1 migration `0006_139_source.sql`.
+- The D1 file-reference cache binds Music paths to IDs from the currently linked 139 account. Relinking or disconnecting clears this ID cache and pageCursor cache, not the existing track/folder catalogue, playback history, playlists or R2 artwork.
+- Personal New directory pagination uses `pageCursor`; audio playback resolves a short-lived direct URL with `/file/getDownloadUrl`. HTMLAudio and metadata Range requests go directly from the browser to the returned CDN URL. The Pages Function does not proxy audio bytes.
+- The authorization header format, request signature and Personal New endpoints are based on reverse-engineered public implementations rather than an official China Mobile API contract. A real account, browser host allowlist, expiry/refresh, CDN Range and browser CORS test are still required before declaring this source production-ready.
+- No password or MailCookies fallback exists. When authorization is rejected or expires, the user must sign in to the official 139 page again and capture a new value.
