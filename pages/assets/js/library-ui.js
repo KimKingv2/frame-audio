@@ -72,7 +72,7 @@ export function initLibraryUI(options = {}) {
   };
   function getConfig(){return options.getCredentials?.()||{};}
   function playbackProviderLabel(provider) {
-    return ({vps:"VPS Alist",worker:"OpenList Worker","mobile-device":"Mobile Device Alist",local:"區域網路 OpenList"})[String(provider||"vps")] || "OpenList";
+    return ({vps:"VPS Alist",worker:"OpenList Worker","mobile-device":"Mobile Device Alist","139":"中國移動雲盤 139",local:"區域網路 OpenList"})[String(provider||"vps")] || "OpenList";
   }
   function appendPlaybackLog(message, level="info") {
     const now=new Date();
@@ -289,6 +289,7 @@ export function initLibraryUI(options = {}) {
     entry.promise = getOpenListFileInfo({
       baseUrl: config.baseUrl,
       path: entry.path,
+      fileId: item.file?.fileId || "",
       timeoutMs: 180000
     }).then(info => {
       if (state.preloadEntry !== entry || state.preloadGeneration !== generation) return null;
@@ -1106,7 +1107,7 @@ export function initLibraryUI(options = {}) {
     if(!path.startsWith("/")||path.includes(String.fromCharCode(0))||path.split("/").some(part=>part==="."||part==="..")) {
       throw new Error("歌曲檔案路徑不正確，無法下載。");
     }
-    const info=await getOpenListFileInfo({baseUrl:config.baseUrl,path,timeoutMs:180000});
+    const info=await getOpenListFileInfo({baseUrl:config.baseUrl,path,fileId:item.file?.fileId||"",timeoutMs:180000});
     if(!info||info.is_dir)throw new Error("選取的項目不是歌曲檔案。");
     const filename=fileNameOf(item)||String(info.name||"").trim()||"audio";
     if(!info.download_url)throw new Error("目前 OpenList 來源沒有提供可用的原生下載連結。請重新測試連線後再試。");
@@ -2790,6 +2791,7 @@ export function initLibraryUI(options = {}) {
       const requestFileInfo=()=>getOpenListFileInfo({
         baseUrl:config.baseUrl,
         path:item.path,
+        fileId:item.file?.fileId||"",
         timeoutMs:180000,
         onTiming:timing=>appendPlaybackLog(
           "檔案資訊 API HTTP "+timing.status+" · response "+timing.responseMs+" ms · JSON "+timing.bodyMs+" ms"+
