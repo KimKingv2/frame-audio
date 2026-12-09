@@ -46,6 +46,18 @@ export async function onRequestGet({request,env}) {
       // Listening analytics migration is additive.
     }
 
+    let china139SchemaReady = false;
+    try {
+      await Promise.all([
+        env.DB.prepare("SELECT 1 FROM source_139_credential LIMIT 1").first(),
+        env.DB.prepare("SELECT 1 FROM source_139_file_refs LIMIT 1").first(),
+        env.DB.prepare("SELECT 1 FROM source_139_page_cursors LIMIT 1").first()
+      ]);
+      china139SchemaReady = true;
+    } catch {
+      // The 139 Personal New adapter is installed by the additive 0006 migration.
+    }
+
     return json({
       ok:true,storage:"cloudflare-d1-r2",d1:true,r2:true,
       tracks:Number(meta.get("tracks")?.item_count||0),
@@ -53,7 +65,8 @@ export async function onRequestGet({request,env}) {
       podcastSchemaReady,
       podcastShows:podcastSchemaReady?Number(meta.get("shows")?.item_count||0):0,
       podcastEpisodes:podcastSchemaReady?Number(meta.get("episodes")?.item_count||0):0,
-      listeningSchemaReady
+      listeningSchemaReady,
+      china139SchemaReady
     });
   } catch {
     return error("D1 已綁定，但目錄摘要尚未初始化。請執行 migrations/0005_catalog_meta.sql。",503);
