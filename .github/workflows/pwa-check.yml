@@ -7,6 +7,7 @@ on:
       - cf-preview
     paths:
       - "pages/**"
+      - "android/**"
       - ".github/scripts/check-pwa.mjs"
       - ".github/workflows/pwa-check.yml"
   workflow_dispatch:
