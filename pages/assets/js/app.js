@@ -1,7 +1,7 @@
 import { listOpenListDirectory, joinOpenListPath, formatBytes, probeOpenListAudioRange, getOpenListFileInfo, configureOpenListConnection, normalizeOpenListUrl, loginOpenList } from "./openlist-client.js?v=20261117-download-native1";
 import { inspectAudioMetadata } from "./metadata-inspector.js?v=20261117-download-native1";
 import { runPodcastBatch, indexPodcastEpisode } from "./podcast-scanner.js?v=20261208-scan-time-limit-20000s";
-import { initLibraryUI } from "./library-ui.js?v=20261213-android-artwork-idb1";
+import { initLibraryUI } from "./library-ui.js?v=20261213-catalog-sync-rev1";
 
 const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape|dsf|dff)$/i;
 (() => {
@@ -1732,12 +1732,14 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
             $("#scan-podcast-full").disabled = false;
             pauseButton.disabled = true;
             setScanProgress("完整重掃已暫停；目前進度已保存，可再按「掃描／續掃音樂」繼續。", "ok");
+            void libraryUI?.refresh?.({kinds:["tracks","folders"],silent:true});
             return;
           }
           void batchIndexCurrentTree();
         }, 350);
         return;
       }
+      void libraryUI?.refresh?.({kinds:["tracks","folders"],silent:true});
       startButton.disabled = false;
       fullRescanButton.disabled = false;
       $("#scan-podcast-batch").disabled = false;
@@ -1838,11 +1840,13 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
             musicFullButton.disabled = false;
             pauseButton.disabled = true;
             setScanProgress("Podcast 完整重掃已暫停；進度已保存，可再按「掃描／續掃 Podcast」繼續。", "ok");
+            void libraryUI?.refresh?.({kinds:["shows","episodes"],silent:true});
             return;
           }
           void batchIndexPodcastTree({ continuation: true });
         }, 350);
       } else {
+        void libraryUI?.refresh?.({kinds:["shows","episodes"],silent:true});
         startButton.disabled = false;
         fullRescanButton.disabled = false;
         musicButton.disabled = false;
