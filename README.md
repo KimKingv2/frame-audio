@@ -47,7 +47,7 @@ FRAME Audio 是以 VPS Alist 為音訊來源的私人音訊平台，包含 **Mus
 
 - App 啟動時先讀取本機 IndexedDB 摘要，再向 D1 `/api/catalog/home` 取得四個分類的版本號與筆數；進入 tracks、folders、shows 或 episodes 時，才按分類核對版本，必要時以每頁最多 500 筆更新本機目錄快取。
 - App 從背景回到前景時，透過 `visibilitychange` 重新取得 D1 摘要，並以 15 秒節流避免短時間重複請求。版本或筆數有變更的分類會失效；目前正在瀏覽或先前已載入的分類立即重新同步，其他分類在下次進入時同步。不使用固定輪詢、WebSocket 或跨裝置傳送 IndexedDB 資料。
-- Music 批次掃描／完整重掃在每批收尾、最後一批完成或暫停後，更新當前 App 的 tracks／folders 同步狀態；Podcast 對應 shows／episodes。完整重掃自動續批期間不逐首或逐批觸發重同步。單首索引修復、路徑移轉也會依 D1 分類版本更新本機目錄。
+- Music／Podcast 的一般批次掃描在每批收尾時更新當前 App 對應分類；完整重掃自動續批期間不觸發中間批次重同步，只在最後一批完成或暫停後更新。Music 對應 tracks／folders，Podcast 對應 shows／episodes。單首索引修復、路徑移轉也會依 D1 分類版本更新本機目錄。
 - Android 原生 WebView 在目錄版本變更時，額外取得目前仍被曲目、Podcast 節目／單集及收聽進度引用的封面 SHA-256 清單，刪除本機 `artworks` store 中已無引用的封面 Blob。正在播放或仍在佇列中的封面會保留；每裝置獨立保存，不會把封面 Blob 跨裝置同步。64 MiB LRU 上限仍是最後一道容量保護。
 - 封面清理只作用於 Android 本機 IndexedDB，不刪除 R2 物件；不會下載、搬移或持久化原始音訊。Web／PWA 的封面仍使用既有 Artwork API HTTP 快取策略。
 
