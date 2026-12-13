@@ -16,18 +16,14 @@ export async function onRequestGet({ request, env }) {
         const hash = String(row.hash || "").toLowerCase();
         if (/^[a-f0-9]{64}$/.test(hash)) hashes.add(hash);
       }
-      try {
-        const [showRows, episodeRows, progressRows] = await Promise.all([
-          env.DB.prepare("SELECT DISTINCT cover_hash AS hash FROM podcast_shows WHERE cover_hash IS NOT NULL AND cover_hash <> ''").all(),
-          env.DB.prepare("SELECT DISTINCT artwork_hash AS hash FROM podcast_episodes WHERE artwork_hash IS NOT NULL AND artwork_hash <> ''").all(),
-          env.DB.prepare("SELECT DISTINCT artwork_hash AS hash FROM listening_progress WHERE artwork_hash IS NOT NULL AND artwork_hash <> ''").all()
-        ]);
-        for (const row of [...(showRows.results || []), ...(episodeRows.results || []), ...(progressRows.results || [])]) {
-          const hash = String(row.hash || "").toLowerCase();
-          if (/^[a-f0-9]{64}$/.test(hash)) hashes.add(hash);
-        }
-      } catch {
-        // Podcast and listening tables are optional additive migrations.
+      const [showRows, episodeRows, progressRows] = await Promise.all([
+        env.DB.prepare("SELECT DISTINCT cover_hash AS hash FROM podcast_shows WHERE cover_hash IS NOT NULL AND cover_hash <> ''").all(),
+        env.DB.prepare("SELECT DISTINCT artwork_hash AS hash FROM podcast_episodes WHERE artwork_hash IS NOT NULL AND artwork_hash <> ''").all(),
+        env.DB.prepare("SELECT DISTINCT artwork_hash AS hash FROM listening_progress WHERE artwork_hash IS NOT NULL AND artwork_hash <> ''").all()
+      ]);
+      for (const row of [...(showRows.results || []), ...(episodeRows.results || []), ...(progressRows.results || [])]) {
+        const hash = String(row.hash || "").toLowerCase();
+        if (/^[a-f0-9]{64}$/.test(hash)) hashes.add(hash);
       }
       return json({ ok: true, artworkHashes: [...hashes].sort() });
     }
