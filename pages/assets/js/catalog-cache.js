@@ -1,5 +1,5 @@
 const DB_NAME = "frame-audio-catalog";
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const DATA_STORES = ["tracks", "folders", "shows", "episodes"];
 const ALL_STORES = [...DATA_STORES, "meta"];
 
@@ -90,6 +90,7 @@ export async function openCatalogCache() {
           if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: "id" });
         }
         if (!db.objectStoreNames.contains("meta")) db.createObjectStore("meta", { keyPath: "key" });
+        if (!db.objectStoreNames.contains("artworks")) db.createObjectStore("artworks", { keyPath: "hash" });
         // Legacy track records are compacted in the background after cache
         // restoration. Do not rewrite every song inside the blocking
         // version-change transaction, which can delay the first library view.
@@ -250,4 +251,81 @@ export async function writeCatalogMeta(db, value) {
   const done = transactionDone(transaction);
   transaction.objectStore("meta").put({ key: "catalog", value });
   await done;
+}
+
+const MAX_CACHED_ARTWORK_BYTES = 2 * 1024 * 1024;
+const MAX_ARTWORK_CACHE_BYTES = 64 * 1024 * 1024;
+const ARTWORK_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+
+function normalizeArtworkHash(value) {
+  const hash = String(value || "").toLowerCase();
+  return /^[a-f0-9]{64}$/.test(hash) ? hash : "";
+}
+
+function isCacheableArtworkBlob(blob) {
+  if (!(blob instanceof Blob) || !blob.size || blob.size > MAX_CACHED_ARTWORK_BYTES) return false;
+  const mime = String(blob.type || "").split(";")[0].trim().toLowerCase();
+  return ARTWORK_MIME_TYPES.has(mime);
+}
+
+export async function readCachedArtwork(hashValue) {
+  const hash = normalizeArtworkHash(hashValue);
+  if (!hash) return null;
+  const db = await openCatalogCache();
+  if (!db || !db.objectStoreNames.contains("artworks")) return null;
+  const transaction = db.transaction("artworks", "readwrite");
+  const done = transactionDone(transaction);
+  const store = transaction.objectStore("artworks");
+  let blob = null;
+  const request = store.get(hash);
+  request.onsuccess = () => {
+    const record = request.result;
+    if (!record) return;
+    if (!isCacheableArtworkBlob(record.blob) || Number(record.size) !== record.blob.size) {
+      store.delete(hash);
+      return;
+    }
+    blob = record.blob;
+    store.put({ ...record, lastUsedAt: Date.now() });
+  };
+  await done;
+  return blob;
+}
+
+export async function writeCachedArtwork(hashValue, blob) {
+  const hash = normalizeArtworkHash(hashValue);
+  if (!hash || !isCacheableArtworkBlob(blob)) return false;
+  const db = await openCatalogCache();
+  if (!db || !db.objectStoreNames.contains("artworks")) return false;
+  const mime = String(blob.type || "").split(";")[0].trim().toLowerCase();
+  const storedBlob = blob.type === mime ? blob : blob.slice(0, blob.size, mime);
+  const transaction = db.transaction("artworks", "readwrite");
+  const done = transactionDone(transaction);
+  const store = transaction.objectStore("artworks");
+  const request = store.getAll();
+  request.onsuccess = () => {
+    const records = Array.isArray(request.result) ? request.result : [];
+    const previous = records.find(record => record.hash === hash);
+    let totalBytes = records.reduce((total, record) => {
+      return total + (record.hash === hash ? 0 : Math.max(0, Number(record.size) || 0));
+    }, 0) + storedBlob.size;
+    store.put({
+      hash,
+      blob: storedBlob,
+      mime,
+      size: storedBlob.size,
+      cachedAt: previous?.cachedAt || Date.now(),
+      lastUsedAt: Date.now()
+    });
+    const oldestFirst = records
+      .filter(record => record.hash !== hash)
+      .sort((a, b) => (Number(a.lastUsedAt || a.cachedAt) || 0) - (Number(b.lastUsedAt || b.cachedAt) || 0));
+    for (const record of oldestFirst) {
+      if (totalBytes <= MAX_ARTWORK_CACHE_BYTES) break;
+      store.delete(record.hash);
+      totalBytes -= Math.max(0, Number(record.size) || 0);
+    }
+  };
+  await done;
+  return true;
 }
