@@ -1,6 +1,6 @@
 import { getOpenListFileInfo } from "./openlist-client.js?v=20261117-download-native1";
 import { parseSynchronizedLyrics } from "./player-effects.js?v=20261111-sylt-ms1";
-import { readCatalogCache, openCatalogCache, clearCatalogStore, putCatalogBatch, writeCatalogMeta } from "./catalog-cache.js?v=20261116-progress-phases1";
+import { readCatalogCache, openCatalogCache, clearCatalogStore, putCatalogBatch, writeCatalogMeta, readCachedArtwork, writeCachedArtwork } from "./catalog-cache.js?v=20261213-android-artwork-idb1";
 
 const PERIODS = [["week","近 7 日"],["month","近 30 日"],["year","近 365 日"],["all","全部時間"]];
 const RECENT_TRACKS_CACHE_TTL_MS=30_000;
@@ -55,6 +55,8 @@ export function initLibraryUI(options = {}) {
   let catalogMeta=null;
   let coverObserver=null;
   let coverGeneration=0;
+  let coverObjectUrls=new Set();
+  const artworkBlobRequests=new Map();
   let dockArtworkObjectUrl="";
   let dockArtworkHash="";
   let dockArtworkRequestId=0;
@@ -62,6 +64,52 @@ export function initLibraryUI(options = {}) {
   let nowPlayingArtworkHash="";
   let nowPlayingArtworkRequestId=0;
   const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const ARTWORK_MIME_TYPES=new Set(["image/jpeg","image/png","image/webp","image/gif"]);
+  function isAndroidNativeShell(){
+    return !!(window.FrameAudioAndroid&&typeof window.FrameAudioAndroid.updateMediaMetadata==="function");
+  }
+  function getArtworkBlob(hashValue){
+    const hash=String(hashValue||"").toLowerCase();
+    if(!/^[a-f0-9]{64}$/.test(hash))return Promise.resolve(null);
+    const existing=artworkBlobRequests.get(hash);
+    if(existing)return existing;
+    const nativeShell=isAndroidNativeShell();
+    let request;
+    request=(async()=>{
+      if(nativeShell){
+        try{
+          const cached=await readCachedArtwork(hash);
+          if(cached){
+            console.debug("[FRAME Audio] Artwork restored from IndexedDB",hash.slice(0,12));
+            return cached;
+          }
+        }catch(error){
+          console.warn("[FRAME Audio] Local artwork cache read failed; using network.",error);
+        }
+      }
+      const response=await fetch("/api/artwork/"+hash,{
+        credentials:"same-origin",
+        cache:nativeShell?"no-store":"force-cache"
+      });
+      if(!response.ok)return null;
+      let blob=await response.blob();
+      const mime=String(blob.type||response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+      if(!blob.size||!ARTWORK_MIME_TYPES.has(mime))return null;
+      if(blob.type!==mime)blob=blob.slice(0,blob.size,mime);
+      if(nativeShell&&blob.size<=2*1024*1024){
+        try{
+          await writeCachedArtwork(hash,blob);
+        }catch(error){
+          console.warn("[FRAME Audio] Local artwork cache write failed; current cover remains available.",error);
+        }
+      }
+      return blob;
+    })().finally(()=>{
+      if(artworkBlobRequests.get(hash)===request)artworkBlobRequests.delete(hash);
+    });
+    artworkBlobRequests.set(hash,request);
+    return request;
+  }
   const duration = value => {
     const n=Math.max(0,Math.floor(Number(value||0)/1000)),h=Math.floor(n/3600),m=Math.floor(n%3600/60),s=n%60;
     return h ? h+":"+String(m).padStart(2,"0")+":"+String(s).padStart(2,"0") : m+":"+String(s).padStart(2,"0");
@@ -510,8 +558,7 @@ export function initLibraryUI(options = {}) {
     nowPlayingArtworkObjectUrl="";nowPlayingArtworkHash=hash;
     host.style.backgroundImage="";host.classList.remove("has-artwork");
     const fallback=host.querySelector("span");if(fallback)fallback.hidden=false;
-    fetch("/api/artwork/"+hash,{credentials:"same-origin",cache:"force-cache"})
-      .then(response=>response.ok?response.blob():null)
+    getArtworkBlob(hash)
       .then(blob=>{
         if(!blob||requestId!==nowPlayingArtworkRequestId||state.currentItem?.id!==item.id||state.view!=="now-playing")return;
         nowPlayingArtworkObjectUrl=URL.createObjectURL(blob);
@@ -1054,11 +1101,11 @@ export function initLibraryUI(options = {}) {
   }
   function loadCovers(){
     revokeCovers();
+    const generation=coverGeneration;
     const assignImage=img=>{
       if(!root.contains(img))return;
       const hash=String(img.dataset.artHash||"").toLowerCase();
       if(!/^[a-f0-9]{64}$/.test(hash))return;
-      const source="/api/artwork/"+hash;
       img.decoding="async";
       img.loading="lazy";
       const markLoaded=()=>{
@@ -1069,12 +1116,20 @@ export function initLibraryUI(options = {}) {
       };
       img.addEventListener("load",markLoaded,{once:true});
       img.addEventListener("error",markFailed,{once:true});
-      if(img.getAttribute("src")===source){
+      getArtworkBlob(hash).then(blob=>{
+        if(!blob){
+          markFailed();
+          return;
+        }
+        const url=URL.createObjectURL(blob);
+        if(generation!==coverGeneration||!root.contains(img)){
+          URL.revokeObjectURL(url);
+          return;
+        }
+        coverObjectUrls.add(url);
+        img.src=url;
         if(img.complete&&img.naturalWidth)markLoaded();
-        return;
-      }
-      img.src=source;
-      if(img.complete&&img.naturalWidth)markLoaded();
+      }).catch(markFailed);
     };
     const images=[...root.querySelectorAll("img[data-art-hash]")];
     if(typeof IntersectionObserver==="undefined"){
@@ -1094,6 +1149,8 @@ export function initLibraryUI(options = {}) {
   function revokeCovers(){
     coverGeneration+=1;
     if(coverObserver){coverObserver.disconnect();coverObserver=null;}
+    for(const url of coverObjectUrls)URL.revokeObjectURL(url);
+    coverObjectUrls.clear();
   }
   const pathOf=item=>item?.file?.path||item?.path||"";
   const fileNameOf=item=>String(pathOf(item)||"").split("/").pop()||"";
@@ -2395,7 +2452,7 @@ export function initLibraryUI(options = {}) {
     coverNode.textContent=dockArtworkObjectUrl?"":(item?.title||"FA").slice(0,1).toUpperCase();
     coverNode.style.backgroundImage=dockArtworkObjectUrl?"url('"+dockArtworkObjectUrl+"')":"";
     if(/^[a-f0-9]{64}$/.test(hash)&&!dockArtworkObjectUrl){
-      fetch("/api/artwork/"+hash,{credentials:"same-origin",cache:"force-cache"}).then(r=>r.ok?r.blob():null).then(blob=>{
+      getArtworkBlob(hash).then(blob=>{
         if(!blob||requestId!==dockArtworkRequestId||state.currentItem?.id!==item.id)return;
         dockArtworkObjectUrl=URL.createObjectURL(blob);
         coverNode.style.backgroundImage="url('"+dockArtworkObjectUrl+"')";
@@ -2553,12 +2610,11 @@ export function initLibraryUI(options = {}) {
       try {
         if (typeof MediaMetadata !== "undefined") {
           const browserMetadata = { ...metadata };
-          if (artworkHash) {
-            browserMetadata.artwork = [{
-              src: mediaSessionArtworkObjectUrl && mediaSessionArtworkObjectUrlKey === itemKey
-                ? mediaSessionArtworkObjectUrl
-                : artworkUrl
-            }];
+          const activeArtworkUrl = mediaSessionArtworkObjectUrl && mediaSessionArtworkObjectUrlKey === itemKey
+            ? mediaSessionArtworkObjectUrl
+            : (isAndroidNativeShell() ? "" : artworkUrl);
+          if (artworkHash && activeArtworkUrl) {
+            browserMetadata.artwork = [{ src: activeArtworkUrl }];
           }
           session.metadata = new MediaMetadata(browserMetadata);
         }
@@ -2582,8 +2638,7 @@ export function initLibraryUI(options = {}) {
     if (mediaSessionArtworkObjectUrlKey !== itemKey && mediaSessionArtworkPendingKey !== itemKey) {
       mediaSessionArtworkPendingKey = itemKey;
       const requestId = ++mediaSessionArtworkRequestId;
-      fetch(artworkUrl, { credentials: "same-origin", cache: "force-cache" })
-        .then(response => response.ok ? response.blob() : null)
+      getArtworkBlob(artworkHash)
         .then(blob => {
           if (!blob || !blob.size || (blob.type && !/^image\//i.test(blob.type))) {
             throw new Error("Media Session artwork could not be loaded.");
