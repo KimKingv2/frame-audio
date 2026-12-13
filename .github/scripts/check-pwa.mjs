@@ -86,14 +86,26 @@ assert.match(player, /removeAttribute\("src"\)/);
 assert.match(catalogCache, /const DATA_STORES = \["tracks", "folders", "shows", "episodes"\];/);
 assert.match(catalogCache, /const ALL_STORES = \[\.\.\.DATA_STORES, "meta"\];/);
 assert.doesNotMatch(catalogCache, /createObjectStore\(["'](?:audio|media|blobs)["']/i);
+assert.ok(catalogCache.includes("const DB_VERSION = 4;"));
+assert.ok(catalogCache.includes("createObjectStore(\"artworks\", { keyPath: \"hash\" })"));
+assert.ok(catalogCache.includes("export async function readCachedArtwork"));
+assert.ok(catalogCache.includes("export async function writeCachedArtwork"));
+assert.ok(catalogCache.includes("MAX_ARTWORK_CACHE_BYTES = 64 * 1024 * 1024"));
+assert.ok(player.includes("function isAndroidNativeShell()"));
+assert.ok(player.includes("function getArtworkBlob(hashValue)"));
+assert.ok(player.includes("readCachedArtwork(hash)"));
+assert.ok(player.includes("writeCachedArtwork(hash,blob)"));
+assert.ok(player.includes("getArtworkBlob(artworkHash)"));
+assert.ok(player.includes('cache:nativeShell?"no-store":"force-cache"'));
+assert.ok(player.includes("for(const url of coverObjectUrls)URL.revokeObjectURL(url)"));
 
 // Android disables only WebView HTTP caching; durable catalogue/user state
 // remains available through DOM Storage and IndexedDB.
 assert.match(androidMain, /webView\.clearCache\(true\)/);
 assert.match(androidMain, /settings\.setCacheMode\(WebSettings\.LOAD_NO_CACHE\)/);
 assert.match(androidMain, /settings\.setDomStorageEnabled\(true\)/);
-assert.match(androidGradle, /versionCode = 2/);
-assert.match(androidGradle, /versionName = "0\.1\.1"/);
+assert.match(androidGradle, /versionCode = 3/);
+assert.ok(androidGradle.includes('versionName = "0.1.2"'));
 
 console.log("PWA and original-media protection validation passed.");
-console.log("Manifest, app shell, API/Range/audio exclusions, direct streaming, next-track preload, catalogue-only IndexedDB and Android no-cache settings are valid.");
+console.log("Manifest, app shell, API/Range/audio exclusions, direct streaming, next-track preload, artwork-only Android IndexedDB cache and Android no-cache settings are valid.");
