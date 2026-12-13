@@ -70,10 +70,10 @@ FRAME Audio 是以 VPS Alist 為音訊來源的私人音訊平台，包含 **Mus
 
 - 播放使用 HTML5 Audio 直接設定 Alist／OpenList 回傳的 `raw_url`；瀏覽器跟隨來源跳轉並由媒體引擎緩衝、解碼。Cloudflare Pages 不代理整段音訊，應保留這條低延遲直連串流路徑。
 - 下一首預載保留既有策略：目前曲目剩餘約 30 秒時先取得下一首檔案資訊，建立 `Audio()` 並使用 `preload="auto"`；切換或取消時釋放預載元素。這是播放器的暫時性媒體預熱，不是離線下載功能；預載份量由瀏覽器／媒體引擎決定。
-- 應用程式不把原始音訊 bytes、Blob 或 ArrayBuffer 寫入 IndexedDB、Cache Storage、localStorage 或 OPFS。IndexedDB `frame-audio-catalog` 只保存 tracks、folders、shows、episodes 與 meta 目錄資料；播放佇列、進度、歌單和偏好只保存使用者狀態。
+- 應用程式不把原始音訊 bytes、Blob 或 ArrayBuffer 寫入 IndexedDB、Cache Storage、localStorage 或 OPFS。IndexedDB `frame-audio-catalog` 保存 tracks、folders、shows、episodes 與 meta 目錄資料，並以獨立 `artworks` store 保存封面 Blob；封面快取只在 Android 原生 WebView 啟用，單張最多 2 MiB、總量最多 64 MiB，採 LRU 淘汰。Web／PWA 繼續使用 Artwork API 的一年期私有 HTTP 快取；任何端都不建立音訊原始檔儲存區。播放佇列、進度、歌單和偏好只保存使用者狀態。
 - 封面與原始音訊分開處理。R2 artwork 使用內容雜湊去重，GET 回應目前允許一年期私有 HTTP 快取；封面不是原始媒體，不受音訊禁止持久化規則限制。
 - HTMLAudioElement 的 `src` 不是 `fetch()`，前端不能單獨替其媒體請求指定 `cache: "no-store"`。最終 200／206 音訊回應的快取行為由 302／307 跳轉後的 Alist／OpenList／CDN 回應標頭決定。對可控制的來源，應在**最終媒體回應**設定 `Cache-Control: private, no-store, max-age=0`；只在最初 302 回應設定標頭不足以保證最終音訊 bytes 不被瀏覽器 HTTP cache 保存。
-- Web／PWA 無法覆寫第三方最終音源的快取標頭，因此不能宣稱所有來源均已做到瀏覽器層級零快取。PWA Service Worker 明確旁路 audio／video、Range、API 與跨來源請求；Android WebView 則清除既有 HTTP cache 並使用 `LOAD_NO_CACHE`。Android 這項全域 WebView 設定也可能使封面 HTTP cache 不被重用，但 DOM Storage／IndexedDB 的曲庫與使用者資料仍保留。
+- Web／PWA 無法覆寫第三方最終音源的快取標頭，因此不能宣稱所有來源均已做到瀏覽器層級零快取。PWA Service Worker 明確旁路 audio／video、Range、API 與跨來源請求；Android WebView 則清除既有 HTTP cache 並使用 `LOAD_NO_CACHE`。Android 原生端的封面改由 `artworks` IndexedDB store 獨立持久化，因此不必重新開啟全域 HTTP cache；DOM Storage／IndexedDB 的曲庫與使用者資料及封面快取均可保留。
 
 ## 部署
 
