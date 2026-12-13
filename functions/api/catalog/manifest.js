@@ -9,21 +9,24 @@ export async function onRequestGet({ request, env }) {
     const url = new URL(request.url);
     if (url.searchParams.get("kind") === "artworks") {
       const hashes = new Set();
-      const trackRows = await env.DB.prepare(
-        "SELECT DISTINCT artwork_hash AS hash FROM tracks WHERE artwork_hash IS NOT NULL AND artwork_hash <> ''"
-      ).all();
-      for (const row of trackRows.results || []) {
-        const hash = String(row.hash || "").toLowerCase();
-        if (/^[a-f0-9]{64}$/.test(hash)) hashes.add(hash);
-      }
-      const [showRows, episodeRows, progressRows] = await Promise.all([
-        env.DB.prepare("SELECT DISTINCT cover_hash AS hash FROM podcast_shows WHERE cover_hash IS NOT NULL AND cover_hash <> ''").all(),
-        env.DB.prepare("SELECT DISTINCT artwork_hash AS hash FROM podcast_episodes WHERE artwork_hash IS NOT NULL AND artwork_hash <> ''").all(),
-        env.DB.prepare("SELECT DISTINCT artwork_hash AS hash FROM listening_progress WHERE artwork_hash IS NOT NULL AND artwork_hash <> ''").all()
-      ]);
-      for (const row of [...(showRows.results || []), ...(episodeRows.results || []), ...(progressRows.results || [])]) {
-        const hash = String(row.hash || "").toLowerCase();
-        if (/^[a-f0-9]{64}$/.test(hash)) hashes.add(hash);
+      const statements = [
+        "SELECT DISTINCT artwork_hash AS hash FROM tracks WHERE artwork_hash IS NOT NULL AND artwork_hash <> ''",
+        "SELECT DISTINCT cover_hash AS hash FROM podcast_shows WHERE cover_hash IS NOT NULL AND cover_hash <> ''",
+        "SELECT DISTINCT artwork_hash AS hash FROM podcast_episodes WHERE artwork_hash IS NOT NULL AND artwork_hash <> ''",
+        "SELECT DISTINCT artwork_hash AS hash FROM listening_progress WHERE artwork_hash IS NOT NULL AND artwork_hash <> ''"
+      ];
+      const rowsByTable = await Promise.all(statements.map(async sql => {
+        const result = await env.DB.prepare(sql).all();
+        if (result?.success === false || !Array.isArray(result?.results)) {
+          throw new Error("Artwork manifest query did not return a complete result set.");
+        }
+        return result.results;
+      }));
+      for (const rows of rowsByTable) {
+        for (const row of rows) {
+          const hash = String(row.hash || "").toLowerCase();
+          if (/^[a-f0-9]{64}$/.test(hash)) hashes.add(hash);
+        }
       }
       return json({ ok: true, artworkHashes: [...hashes].sort() });
     }
