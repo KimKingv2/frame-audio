@@ -99,6 +99,7 @@ assert.match(artworkManifest, /SELECT DISTINCT artwork_hash AS hash FROM tracks/
 assert.match(artworkManifest, /SELECT DISTINCT cover_hash AS hash FROM podcast_shows/);
 assert.match(artworkManifest, /SELECT DISTINCT artwork_hash AS hash FROM podcast_episodes/);
 assert.match(artworkManifest, /SELECT DISTINCT artwork_hash AS hash FROM listening_progress/);
+assert.ok(artworkManifest.includes("result?.success === false || !Array.isArray(result?.results)"));
 assert.ok(player.includes('api("/api/catalog/manifest?kind=artworks")'));
 assert.ok(player.includes("async function syncArtworkCacheIfNeeded()"));
 assert.ok(player.includes("pruneArtworkCache(catalogCacheDb, keepHashes)"));
