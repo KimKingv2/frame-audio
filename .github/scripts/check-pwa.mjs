@@ -14,6 +14,8 @@ const pwaCss = read("pages/assets/css/pwa.css");
 const pwaJs = read("pages/assets/js/pwa.js");
 const player = read("pages/assets/js/library-ui.js");
 const catalogCache = read("pages/assets/js/catalog-cache.js");
+const artworkManifest = read("functions/api/catalog/manifest.js");
+const app = read("pages/assets/js/app.js");
 const androidMain = read("android/app/src/main/java/top/kimkingv2/frameaudio/MainActivity.java");
 const androidGradle = read("android/app/build.gradle.kts");
 
@@ -74,7 +76,7 @@ const mediaExclusion = worker.indexOf('if (request.destination === "audio" || re
 const staticDispatch = worker.indexOf("if (isCacheableStaticAsset(url))", fetchHandler);
 assert.ok(fetchHandler >= 0 && apiExclusion >= 0 && rangeExclusion >= 0 && mediaExclusion >= 0 && staticDispatch >= 0, "API, Range, audio/video and static-resource guards are required.");
 assert.ok(apiExclusion < staticDispatch && rangeExclusion < staticDispatch && mediaExclusion < staticDispatch, "Network-only guards must run before static caching.");
-assert.match(worker, /frame-audio-pwa-shell-v2/);
+assert.match(worker, /frame-audio-pwa-shell-v3/);
 
 // Audio playback remains direct HTMLAudio streaming. Preserve the existing
 // next-track preload while keeping original audio bytes out of app-owned stores.
@@ -90,7 +92,20 @@ assert.ok(catalogCache.includes("const DB_VERSION = 4;"));
 assert.ok(catalogCache.includes("createObjectStore(\"artworks\", { keyPath: \"hash\" })"));
 assert.ok(catalogCache.includes("export async function readCachedArtwork"));
 assert.ok(catalogCache.includes("export async function writeCachedArtwork"));
+assert.ok(catalogCache.includes("export async function pruneArtworkCache"));
 assert.ok(catalogCache.includes("MAX_ARTWORK_CACHE_BYTES = 64 * 1024 * 1024"));
+assert.match(artworkManifest, /kind.*artworks/);
+assert.match(artworkManifest, /SELECT DISTINCT artwork_hash AS hash FROM tracks/);
+assert.match(artworkManifest, /SELECT DISTINCT cover_hash AS hash FROM podcast_shows/);
+assert.match(artworkManifest, /SELECT DISTINCT artwork_hash AS hash FROM podcast_episodes/);
+assert.match(artworkManifest, /SELECT DISTINCT artwork_hash AS hash FROM listening_progress/);
+assert.ok(player.includes('api("/api/catalog/manifest?kind=artworks")'));
+assert.ok(player.includes("async function syncArtworkCacheIfNeeded()"));
+assert.ok(player.includes("pruneArtworkCache(catalogCacheDb, keepHashes)"));
+assert.ok(player.includes('document.addEventListener("visibilitychange"'));
+assert.ok(player.includes("const changedKinds=new Set(allKinds.filter(kind"));
+assert.ok(app.includes('void libraryUI?.refresh?.({kinds:["tracks","folders"],silent:true});'));
+assert.ok(app.includes('void libraryUI?.refresh?.({kinds:["shows","episodes"],silent:true});'));
 assert.ok(player.includes("function isAndroidNativeShell()"));
 assert.ok(player.includes("function getArtworkBlob(hashValue)"));
 assert.ok(player.includes("readCachedArtwork(hash)"));
