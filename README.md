@@ -60,11 +60,20 @@ FRAME Audio 是以 VPS Alist 為音訊來源的私人音訊平台，包含 **Mus
 
 - 網站共用同一份 HTML／CSS／JavaScript 播放器；PWA 不另寫一套 UI，也不改動 Music、Podcasts、播放佇列、續播、掃描、統計或 D1／R2 資料契約。
 - `pages/manifest.webmanifest` 定義 FRAME Audio 的獨立視窗、啟動畫面顏色與黑底六根紫色音柱圖示；`pages/sw.js` 負責快取應用程式外殼。
-- Service Worker 只預載及更新網站 HTML／CSS／JavaScript／品牌圖示等同源靜態資源。所有 `/api/` 請求、Cloudflare Access 驗證、Artwork API、音訊 URL、跨來源請求及 HTTP Range 請求都不進入 Cache Storage。
-- 離線時可載入已快取的網站外殼；曲庫資料仍依現有 IndexedDB／D1 設計處理。PWA 不代表可離線串流原始音訊，也不會把音訊下載至 Cloudflare。
+- Service Worker 只預載及更新網站 HTML／CSS／JavaScript／品牌圖示等同源靜態資源。所有 `/api/` 請求、Cloudflare Access 驗證、Artwork API、跨來源請求、HTTP Range，以及 `request.destination` 為 `audio`／`video` 的媒體請求都明確旁路，不進入 Cache Storage。
+- 離線時可載入已快取的網站外殼；曲庫資料仍依現有 IndexedDB／D1 設計處理。PWA 不代表可離線串流原始音訊，也不會把音訊下載至 Cloudflare。瀏覽器自己的 HTTP 媒體快取仍取決於最終音源回應標頭，Service Worker 旁路不等於瀏覽器 HTTP cache 已停用。
 - 安裝方式由瀏覽器／作業系統提供：Chrome／Edge 使用安裝功能；iPhone／iPad 使用 Safari 的「加入主畫面」並以網頁 App 開啟；macOS 可由 Safari 加入 Dock 或使用 Chromium 瀏覽器安裝。
 - Android 原生 WebView 外殼先保留，繼續提供目前的 JavaScript bridge、原生 MediaSession 與 Foreground Service。從 Chrome 安裝的 PWA 是獨立 App 儲存環境，不與 WebView 的 CookieManager 或原生 MediaPlaybackService 共用；必須分別驗收 Access 登入、背景播放、鎖屏與耳機控制後，才決定是否調整原生外殼定位。
 - 像素一致性以同一份 UI 原始碼、相同 viewport／縮放比例與相同字型環境為目標；作業系統字型光柵化、系統安全區、瀏覽器版本與螢幕 DPI 仍可能產生平台差異，不能宣稱不同設備的實體像素必然完全相同。對照規格見 [PWA 與視覺一致性驗收](docs/PWA-AND-VISUAL-PARITY.md)。
+
+## 原始音訊串流與保護邊界
+
+- 播放使用 HTML5 Audio 直接設定 Alist／OpenList 回傳的 `raw_url`；瀏覽器跟隨來源跳轉並由媒體引擎緩衝、解碼。Cloudflare Pages 不代理整段音訊，應保留這條低延遲直連串流路徑。
+- 下一首預載保留既有策略：目前曲目剩餘約 30 秒時先取得下一首檔案資訊，建立 `Audio()` 並使用 `preload="auto"`；切換或取消時釋放預載元素。這是播放器的暫時性媒體預熱，不是離線下載功能；預載份量由瀏覽器／媒體引擎決定。
+- 應用程式不把原始音訊 bytes、Blob 或 ArrayBuffer 寫入 IndexedDB、Cache Storage、localStorage 或 OPFS。IndexedDB `frame-audio-catalog` 只保存 tracks、folders、shows、episodes 與 meta 目錄資料；播放佇列、進度、歌單和偏好只保存使用者狀態。
+- 封面與原始音訊分開處理。R2 artwork 使用內容雜湊去重，GET 回應目前允許一年期私有 HTTP 快取；封面不是原始媒體，不受音訊禁止持久化規則限制。
+- HTMLAudioElement 的 `src` 不是 `fetch()`，前端不能單獨替其媒體請求指定 `cache: "no-store"`。最終 200／206 音訊回應的快取行為由 302／307 跳轉後的 Alist／OpenList／CDN 回應標頭決定。對可控制的來源，應在**最終媒體回應**設定 `Cache-Control: private, no-store, max-age=0`；只在最初 302 回應設定標頭不足以保證最終音訊 bytes 不被瀏覽器 HTTP cache 保存。
+- Web／PWA 無法覆寫第三方最終音源的快取標頭，因此不能宣稱所有來源均已做到瀏覽器層級零快取。PWA Service Worker 明確旁路 audio／video、Range、API 與跨來源請求；Android WebView 則清除既有 HTTP cache 並使用 `LOAD_NO_CACHE`。Android 這項全域 WebView 設定也可能使封面 HTTP cache 不被重用，但 DOM Storage／IndexedDB 的曲庫與使用者資料仍保留。
 
 ## 部署
 
@@ -85,7 +94,7 @@ FRAME Audio 是以 VPS Alist 為音訊來源的私人音訊平台，包含 **Mus
 - Android launcher 與 Web 使用同一套黑底六根紫色音柱標誌；Android 使用原生 Vector Drawable，Web 使用 SVG。
 - Cloudflare Access 登入仍由 WebView 處理，Cookie 保存在 App 的 WebView 儲存區。
 - GitHub Actions 的 **Android APK** 工作流程會建立 Debug APK，Artifact 名稱為 `frame-audio-android-debug-apk`，保留 14 天。
-- Android 原生 `MediaPlaybackService` 已接入 Foreground Service／MediaSession，提供鎖屏與通知欄媒體資訊及播放控制；Android 返回鍵依網站 UI 層級返回，Music 根層可退到桌面並保留背景播放。 從 Android 最近使用清單滑除 App 時會清除媒體服務與通知。音訊仍由 WebView HTML5 Audio 播放，尚無離線曲庫；系統媒體控制與背景播放仍待實機驗收。建置與限制見 [android/README.md](android/README.md)。
+- Android 原生 `MediaPlaybackService` 已接入 Foreground Service／MediaSession，提供鎖屏與通知欄媒體資訊及播放控制；Android 返回鍵依網站 UI 層級返回，Music 根層可退到桌面並保留背景播放。從 Android 最近使用清單滑除 App 時會清除媒體服務與通知。音訊仍由 WebView HTML5 Audio 直接串流，不另行建立播放器音檔副本；WebView 啟動時清除 HTTP cache 並使用 `LOAD_NO_CACHE`，DOM Storage／IndexedDB 仍啟用。此設定可能令封面 HTTP cache 在原生 WebView 內不被重用；最終音源回應標頭仍由上游控制。系統媒體控制與背景播放仍待實機驗收。建置與限制見 [android/README.md](android/README.md)。
 
 ## 播放延遲診斷
 
