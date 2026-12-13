@@ -245,6 +245,32 @@ export async function pruneCatalogCache(db, manifest) {
   await done;
 }
 
+export async function pruneArtworkCache(db, artworkHashes) {
+  if (!db || !db.objectStoreNames.contains("artworks")) return 0;
+  if (!Array.isArray(artworkHashes) ||
+      artworkHashes.some(value => !/^[a-f0-9]{64}$/i.test(String(value || "")))) {
+    throw new TypeError("Artwork manifest is incomplete or contains an invalid SHA-256 hash.");
+  }
+  const keep = new Set(artworkHashes.map(value => String(value).toLowerCase()));
+  const transaction = db.transaction("artworks", "readwrite");
+  const done = transactionDone(transaction);
+  const store = transaction.objectStore("artworks");
+  let removed = 0;
+  const request = store.getAllKeys();
+  request.onsuccess = () => {
+    for (const key of request.result || []) {
+      if (!keep.has(String(key).toLowerCase())) {
+        store.delete(key);
+        removed += 1;
+      }
+    }
+  };
+  request.onerror = () => {
+    try { transaction.abort(); } catch {}
+  };
+  await done;
+  return removed;
+}
 export async function writeCatalogMeta(db, value) {
   if (!db) return;
   const transaction = db.transaction("meta", "readwrite");
