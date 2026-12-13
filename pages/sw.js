@@ -2,7 +2,7 @@
  * Cache the static application shell only. API, authentication, stream and
  * Range requests always go directly to the network.
  */
-const CACHE_NAME = "frame-audio-pwa-shell-v1";
+const CACHE_NAME = "frame-audio-pwa-shell-v2";
 
 const CORE_ASSETS = [
   "/",
@@ -140,6 +140,9 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
   if (request.headers.has("range")) return;
+  // HTMLMediaElement streams and next-track preloads are network/media-engine
+  // resources. Never intercept their audio/video bytes into Cache Storage.
+  if (request.destination === "audio" || request.destination === "video") return;
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
