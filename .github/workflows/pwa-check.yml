@@ -32,6 +32,9 @@ jobs:
         run: |
           node --check pages/sw.js
           node --check pages/assets/js/pwa.js
+          node --check pages/assets/js/catalog-cache.js
+          node --check pages/assets/js/library-ui.js
+          node --check pages/assets/js/app.js
           node --check .github/scripts/check-pwa.mjs
 
       - name: Validate PWA manifest, icons and cache boundaries
