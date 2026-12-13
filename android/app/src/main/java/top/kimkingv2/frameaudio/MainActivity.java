@@ -151,8 +151,12 @@ public final class MainActivity extends Activity {
     }
 
     private void configureWebView() {
-        webView.addJavascriptInterface(new AndroidMediaBridge(), "FrameAudioAndroid");
+        // Do not reuse or persist WebView's HTTP resource cache for original media.
+        // DOM Storage and IndexedDB stay enabled below for catalogue and user state.
+        webView.clearCache(true);
         WebSettings settings = webView.getSettings();
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        webView.addJavascriptInterface(new AndroidMediaBridge(), "FrameAudioAndroid");
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
