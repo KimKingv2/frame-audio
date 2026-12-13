@@ -1,6 +1,6 @@
 import { getOpenListFileInfo } from "./openlist-client.js?v=20261117-download-native1";
 import { parseSynchronizedLyrics } from "./player-effects.js?v=20261111-sylt-ms1";
-import { readCatalogCache, openCatalogCache, clearCatalogStore, putCatalogBatch, writeCatalogMeta, readCachedArtwork, writeCachedArtwork } from "./catalog-cache.js?v=20261213-android-artwork-idb1";
+import { readCatalogCache, openCatalogCache, clearCatalogStore, putCatalogBatch, writeCatalogMeta, readCachedArtwork, writeCachedArtwork, pruneArtworkCache } from "./catalog-cache.js?v=20261213-catalog-sync-rev1";
 
 const PERIODS = [["week","近 7 日"],["month","近 30 日"],["year","近 365 日"],["all","全部時間"]];
 const RECENT_TRACKS_CACHE_TTL_MS=30_000;
@@ -851,6 +851,39 @@ export function initLibraryUI(options = {}) {
       }
     }
   }
+  async function syncArtworkCacheIfNeeded() {
+    if (!isAndroidNativeShell()) return 0;
+    const revision = String(state.catalogRevision || "");
+    if (!revision || String(catalogMeta?.artworkManifestRevision || "") === revision) return 0;
+
+    const result = await api("/api/catalog/manifest?kind=artworks");
+    const hashes = result?.artworkHashes;
+    if (!Array.isArray(hashes) ||
+        hashes.some(value => !/^[a-f0-9]{64}$/i.test(String(value || "")))) {
+      throw new Error("伺服器封面清單格式不完整，已保留目前本機封面快取。");
+    }
+    if (!catalogCacheDb) {
+      const cached = await readCatalogCache([]);
+      catalogCacheDb = cached?.db || null;
+      if (cached?.meta) catalogMeta = cached.meta;
+    }
+    if (!catalogCacheDb) return 0;
+
+    const activeHashes = [
+      state.currentItem?.artworkHash,
+      state.currentItem?.coverHash,
+      ...(Array.isArray(state.queue) ? state.queue.flatMap(item => [item?.artworkHash, item?.coverHash]) : [])
+    ].map(value => String(value || "").toLowerCase()).filter(value => /^[a-f0-9]{64}$/.test(value));
+    const keepHashes = [...new Set([...hashes.map(value => String(value).toLowerCase()), ...activeHashes])];
+    const removed = await pruneArtworkCache(catalogCacheDb, keepHashes);
+    const nextMeta = { ...(catalogMeta || {}), artworkManifestRevision: revision };
+    await writeCatalogMeta(catalogCacheDb, nextMeta);
+    catalogMeta = nextMeta;
+    console.info("[FRAME Audio] Artwork cache synchronized", {
+      referenced: hashes.length, retainedForPlayback: activeHashes.length, removed
+    });
+    return removed;
+  }
   async function load(force=false) {
     if(catalogBootstrapPromise)return catalogBootstrapPromise;
     state.busy=true;
@@ -885,6 +918,11 @@ export function initLibraryUI(options = {}) {
       try{
         const homeSnapshot=await api("/api/catalog/home");
         applyHomeSnapshot(homeSnapshot);
+        try {
+          await syncArtworkCacheIfNeeded();
+        } catch (error) {
+          console.warn("[FRAME Audio] Artwork cache manifest sync deferred; existing covers remain available.", error);
+        }
         await persistCatalogMeta();
       }catch(error){
         if(!state.homeReady)throw error;
@@ -906,7 +944,12 @@ export function initLibraryUI(options = {}) {
       episodes:{url:"/api/catalog/podcasts?kind=episodes",store:"episodes"}
     }[kind];
     if(!config)return;
-    if(catalogKindPromises.has(kind))return catalogKindPromises.get(kind);
+    if(catalogKindPromises.has(kind)){
+      const activePromise=catalogKindPromises.get(kind);
+      if(!options.force)return activePromise;
+      try{await activePromise;}catch{}
+      if(catalogKindPromises.has(kind))return catalogKindPromises.get(kind);
+    }
     if(state.catalogKindsLoaded[kind]&&!options.force)return;
     const promise=(async()=>{
       if(!state.homeReady)await load();
@@ -3026,7 +3069,7 @@ export function initLibraryUI(options = {}) {
       await options.resolveRetry?.(entry.itemType,entry.path);
       if(newPath!==entry.path)await options.resolveRetry?.(entry.itemType,newPath);
       if(status)status.textContent="PASS：已更新索引「"+(result.title||newPath)+"」，錯誤已解除。";
-      await refresh();await renderErrors();
+      await refresh({kinds:entry.itemType==="track"?["tracks","folders"]:["shows","episodes"]});await renderErrors();
     }catch(e){if(status)status.textContent="更新失敗："+(e.message||e);if(button)button.disabled=false;}
   }
   async function handleClick(event) {
@@ -3530,18 +3573,64 @@ export function initLibraryUI(options = {}) {
     // starts any missing category restore in the background.
     if(state.view===target)render();
   }
-  async function refresh(){
-    try{
+  async function refresh(options={}) {
+    const previousRevisions={...state.catalogRevisions};
+    const previousCounts={...state.catalogCounts};
+    const previouslyLoaded={...state.catalogKindsLoaded};
+    try {
       await load();
-      const kinds=new Set(catalogKindsForView(state.view));
-      if(state.currentItem?.itemType==="track")kinds.add("tracks");
-      for(const kind of kinds)state.catalogKindsLoaded[kind]=false;
-      if(kinds.size)await Promise.all([...kinds].map(kind=>ensureCatalogKind(kind)));
-    }catch(error){
+      const allKinds=["tracks","folders","shows","episodes"];
+      const changedKinds=new Set(allKinds.filter(kind =>
+        String(previousRevisions[kind]||"")!==String(state.catalogRevisions[kind]||"") ||
+        Number(previousCounts[kind]||0)!==Number(state.catalogCounts[kind]||0)
+      ));
+      for(const kind of changedKinds)state.catalogKindsLoaded[kind]=false;
+      state.loaded=allCatalogKindsLoaded();
+
+      const requestedKinds=new Set(catalogKindsForView(state.view));
+      if(state.currentItem?.itemType==="track")requestedKinds.add("tracks");
+      for(const kind of changedKinds){
+        if(previouslyLoaded[kind])requestedKinds.add(kind);
+      }
+      if(Array.isArray(options.kinds)){
+        for(const kind of options.kinds){
+          if(!allKinds.includes(kind))continue;
+          if(options.force===true||changedKinds.has(kind)||previouslyLoaded[kind])requestedKinds.add(kind);
+        }
+      }
+      const syncKinds=[...requestedKinds].filter(kind =>
+        options.force===true||changedKinds.has(kind)||!state.catalogKindsLoaded[kind]
+      );
+      await Promise.all(syncKinds.map(kind => ensureCatalogKind(kind,{
+        force:options.force===true||changedKinds.has(kind)
+      })));
+      if(changedKinds.size){
+        console.info("[FRAME Audio] Catalogue revisions changed",{
+          changedKinds:[...changedKinds],syncedKinds:syncKinds
+        });
+      }
+      return {ok:true,changedKinds:[...changedKinds],syncedKinds:syncKinds};
+    } catch(error) {
       console.warn("[FRAME Audio] Catalogue refresh failed.",error);
-      message(error?.message||"曲庫更新失敗，已保留本機快取。","error");
+      if(!options.silent)message(error?.message||"曲庫更新失敗，已保留本機快取。","error");
+      return {ok:false,error};
     }
   }
+  let foregroundCatalogRefreshPromise=null;
+  let lastForegroundCatalogRefreshAt=0;
+  async function refreshCatalogOnForeground() {
+    if(document.visibilityState!=="visible")return;
+    if(foregroundCatalogRefreshPromise)return foregroundCatalogRefreshPromise;
+    const now=Date.now();
+    if(now-lastForegroundCatalogRefreshAt<15000)return;
+    lastForegroundCatalogRefreshAt=now;
+    foregroundCatalogRefreshPromise=refresh({silent:true,source:"foreground"})
+      .finally(()=>{foregroundCatalogRefreshPromise=null;});
+    return foregroundCatalogRefreshPromise;
+  }
+  document.addEventListener("visibilitychange",()=>{
+    if(document.visibilityState==="visible")void refreshCatalogOnForeground();
+  });
   loadUserPlaylists();
   loadPlayerPreferences();updatePlayerModeButton();updateShuffleButton();
   setDock(null);void showView("music");
