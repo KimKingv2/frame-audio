@@ -7,6 +7,7 @@ on:
       - cf-preview
     paths:
       - "pages/**"
+      - "functions/api/catalog/**"
       - "android/**"
       - ".github/scripts/check-pwa.mjs"
       - ".github/workflows/pwa-check.yml"
@@ -35,6 +36,7 @@ jobs:
           node --check pages/assets/js/catalog-cache.js
           node --check pages/assets/js/library-ui.js
           node --check pages/assets/js/app.js
+          node --check functions/api/catalog/manifest.js
           node --check .github/scripts/check-pwa.mjs
 
       - name: Validate PWA manifest, icons and cache boundaries
