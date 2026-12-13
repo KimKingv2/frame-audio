@@ -12,6 +12,10 @@ const manifest = JSON.parse(read("pages/manifest.webmanifest"));
 const worker = read("pages/sw.js");
 const pwaCss = read("pages/assets/css/pwa.css");
 const pwaJs = read("pages/assets/js/pwa.js");
+const player = read("pages/assets/js/library-ui.js");
+const catalogCache = read("pages/assets/js/catalog-cache.js");
+const androidMain = read("android/app/src/main/java/top/kimkingv2/frameaudio/MainActivity.java");
+const androidGradle = read("android/app/build.gradle.kts");
 
 assert.match(html, /<link rel="manifest" href="\/manifest\.webmanifest">/);
 assert.match(html, /apple-mobile-web-app-capable/);
@@ -66,9 +70,30 @@ assert.match(worker, /response\.type === "basic"/);
 const fetchHandler = worker.indexOf('self.addEventListener("fetch"');
 const apiExclusion = worker.indexOf('if (/^\\/api(?:\\/|$)/.test(url.pathname)) return;', fetchHandler);
 const rangeExclusion = worker.indexOf('if (request.headers.has("range")) return;', fetchHandler);
+const mediaExclusion = worker.indexOf('if (request.destination === "audio" || request.destination === "video") return;', fetchHandler);
 const staticDispatch = worker.indexOf("if (isCacheableStaticAsset(url))", fetchHandler);
-assert.ok(fetchHandler >= 0 && apiExclusion >= 0 && rangeExclusion >= 0 && staticDispatch >= 0, "API, Range and static-resource guards are required.");
-assert.ok(apiExclusion < staticDispatch && rangeExclusion < staticDispatch, "Network-only guards must run before static caching.");
+assert.ok(fetchHandler >= 0 && apiExclusion >= 0 && rangeExclusion >= 0 && mediaExclusion >= 0 && staticDispatch >= 0, "API, Range, audio/video and static-resource guards are required.");
+assert.ok(apiExclusion < staticDispatch && rangeExclusion < staticDispatch && mediaExclusion < staticDispatch, "Network-only guards must run before static caching.");
+assert.match(worker, /frame-audio-pwa-shell-v2/);
 
-console.log("PWA static validation passed.");
-console.log("Manifest, 192/512 PNG icons, app-shell precache, safe-area rules and API/Range cache exclusions are valid.");
+// Audio playback remains direct HTMLAudio streaming. Preserve the existing
+// next-track preload while keeping original audio bytes out of app-owned stores.
+assert.match(player, /audio\.src=info\.raw_url/);
+assert.match(player, /warmedAudio\.preload = "auto"/);
+assert.match(player, /warmedAudio\.src = info\.raw_url/);
+assert.match(player, /durationSeconds - Number\(audio\.currentTime \|\| 0\) > 30/);
+assert.match(player, /removeAttribute\("src"\)/);
+assert.match(catalogCache, /const DATA_STORES = \["tracks", "folders", "shows", "episodes"\];/);
+assert.match(catalogCache, /const ALL_STORES = \[\.\.\.DATA_STORES, "meta"\];/);
+assert.doesNotMatch(catalogCache, /createObjectStore\(["'](?:audio|media|blobs)["']/i);
+
+// Android disables only WebView HTTP caching; durable catalogue/user state
+// remains available through DOM Storage and IndexedDB.
+assert.match(androidMain, /webView\.clearCache\(true\)/);
+assert.match(androidMain, /settings\.setCacheMode\(WebSettings\.LOAD_NO_CACHE\)/);
+assert.match(androidMain, /settings\.setDomStorageEnabled\(true\)/);
+assert.match(androidGradle, /versionCode = 2/);
+assert.match(androidGradle, /versionName = "0\.1\.1"/);
+
+console.log("PWA and original-media protection validation passed.");
+console.log("Manifest, app shell, API/Range/audio exclusions, direct streaming, next-track preload, catalogue-only IndexedDB and Android no-cache settings are valid.");
