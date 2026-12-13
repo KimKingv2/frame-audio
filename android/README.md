@@ -52,6 +52,7 @@ app/build/outputs/apk/debug/app-debug.apk
 - 播放仍直接使用 Alist／OpenList 的 `raw_url`，由 WebView HTML5 Audio 串流及自行緩衝；不把音訊改成整檔下載或原生播放器副本。
 - 下一首的 `preload="auto"` 預熱機制保持不變。這是媒體引擎控制的暫時緩衝，不是 App 離線曲庫。
 - 原生外殼的 `LOAD_NO_CACHE` 是 WebView 全域 HTTP cache 模式，因此封面等一般 HTTP 資源不依賴 HTTP cache。原生端改用 `frame-audio-catalog` IndexedDB 內獨立的 `artworks` store 保存 Artwork API 回傳的封面 Blob：每張最多 2 MiB、總量最多 64 MiB，超出容量時按最近使用時間淘汰；只處理 JPEG／PNG／WebP／GIF 封面，不快取任何音訊 bytes。曲庫、DOM Storage、MediaSession 與播放器偏好照常保留。一般 Web／PWA 仍依 Artwork API 的一年期私有 HTTP 快取標頭。
+- App 啟動及從背景回到前景時，網站會核對 D1 各分類版本；版本改變才重同步受影響的曲庫類別。原生 Android 另在目錄版本變更時查詢 D1 仍引用的封面 Hash，清理本機不再被曲目、節目、單集或收聽進度引用的 Blob，並保留目前播放項目與佇列使用的封面。不同 App 安裝與設備各自保存 IndexedDB，不傳送封面 Blob；清理不會刪除 R2 原件或觸及音訊。
 - Android 可避免 WebView 使用 HTTP cache，但無法替跟隨跳轉後的第三方音源強制改寫最終 200／206 回應標頭。若要讓所有 Web／PWA 來源也保證 `no-store`，必須由 Alist／OpenList／CDN 本身提供該標頭；前端 HTMLAudioElement 的 `src` 無法自行設定 Fetch cache mode。
 - Android 的 HTTPS 手動下載仍是使用者明確觸發、交由 Download Manager 執行的獨立操作，不是播放器自動預載或離線快取。
 
