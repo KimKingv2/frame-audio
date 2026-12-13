@@ -6,7 +6,7 @@
 
 - 啟動後載入 https://frame-audio.pages.dev/。
 - 沿用 Cloudflare Access 登入頁，並由 Android WebView CookieManager 保存登入 Cookie。
-- 啟用 JavaScript、DOM Storage 與網頁音訊播放，保留原本的網站 UI、曲庫、掃描及播放邏輯。
+- 啟用 JavaScript、DOM Storage 與網頁音訊播放，保留原本的網站 UI、曲庫、掃描及播放邏輯。每次建立 WebView 時先呼叫 `clearCache(true)`，並設定 `WebSettings.LOAD_NO_CACHE`，避免播放器重用 WebView HTTP cache；DOM Storage／IndexedDB 不受這項設定停用，曲庫與使用者狀態仍可持久保存。
 - Launcher 使用黑色圓角底與六根紫色音柱圖形，對齊 Web 側欄、首頁主視覺與 favicon 共用的 SVG 品牌標誌；通知列以相同六根音柱輪廓使用 Android 要求的單色白色版本。
 - 關閉 Android WebView 的預設焦點裝飾，並只在 FRAME Audio 網站頁面停用觸控藍色高亮與觸控後的非鍵盤焦點外框；鍵盤導覽的 `:focus-visible` 提示保留。
 - Android 返回鍵改由網站 UI 層級處理：先關閉對話框、手機導覽抽屜與播放佇列，再收起正在播放詳情、返回專輯／節目／資料夾／歌單上一層；其他主區域返回 Music。位於 Music 最上層時將 App 收到桌面，不呼叫 `finish()`，讓 WebView 與背景播放服務繼續存活。Cloudflare Access 等外部登入頁仍保留一般網頁歷史返回。網頁影片全螢幕可用返回鍵退出。
@@ -19,7 +19,7 @@
 - FRAME Audio 網站已加入 PWA Manifest 與 Service Worker；Android Chrome 可另外安裝網站 PWA，使用與 Web 完全相同的 HTML／CSS／JavaScript。
 - 目前這個原生 WebView App 暫時保留，不會因為網站加入 PWA 就自動轉成 Chrome PWA。它仍負責目前的 JavaScript bridge、Android MediaSession、Foreground Service、通知列與鎖屏控制。
 - Chrome PWA 與此 WebView App 是兩個獨立的 Android 應用程式儲存環境；Access Cookie、LocalStorage／IndexedDB 不保證互通。尚未完成實機驗收前，不應卸載現有 WebView App。
-- PWA 快取僅涵蓋靜態 UI 外殼；不快取 `/api/`、Access 驗證、Artwork API、音訊串流或 Range 請求。PWA 不能據此宣稱支援離線音樂。
+- PWA Cache Storage 僅涵蓋靜態 UI 外殼；`/api/`、Access 驗證、Artwork API、跨來源請求、`audio`／`video` destination 與 Range 請求都旁路。PWA 不能據此宣稱支援離線音樂；瀏覽器自己的 HTTP 媒體快取仍取決於最終音源回應標頭。
 - Chrome PWA 使用瀏覽器媒體能力；原生外殼目前的 MediaPlaybackService 不會自動延伸至 Chrome PWA。背景播放、鎖屏、藍牙／耳機按鍵及省電策略需要在實際 Android 裝置分別驗收。
 
 ## 開啟與建置
@@ -46,6 +46,14 @@ app/build/outputs/apk/debug/app-debug.apk
 ```
 
 也可在 GitHub Actions 的 **Android APK** 工作流程下載 `frame-audio-android-debug-apk` Artifact。此 APK 使用 Debug 簽署，只適合自行安裝測試，不是 Play Store 發行包。
+
+## 原始音訊與快取邊界
+
+- 播放仍直接使用 Alist／OpenList 的 `raw_url`，由 WebView HTML5 Audio 串流及自行緩衝；不把音訊改成整檔下載或原生播放器副本。
+- 下一首的 `preload="auto"` 預熱機制保持不變。這是媒體引擎控制的暫時緩衝，不是 App 離線曲庫。
+- 原生外殼的 `LOAD_NO_CACHE` 是 WebView 全域 HTTP cache 模式，因此封面等一般 HTTP 資源也可能無法重用 HTTP cache；曲庫 IndexedDB、DOM Storage、MediaSession 與播放器偏好不因此清除。一般 Web／PWA 的封面快取政策仍依 artwork API 的 HTTP 標頭。
+- Android 可避免 WebView 使用 HTTP cache，但無法替跟隨跳轉後的第三方音源強制改寫最終 200／206 回應標頭。若要讓所有 Web／PWA 來源也保證 `no-store`，必須由 Alist／OpenList／CDN 本身提供該標頭；前端 HTMLAudioElement 的 `src` 無法自行設定 Fetch cache mode。
+- Android 的 HTTPS 手動下載仍是使用者明確觸發、交由 Download Manager 執行的獨立操作，不是播放器自動預載或離線快取。
 
 ## 限制
 
