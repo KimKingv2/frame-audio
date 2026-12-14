@@ -15,7 +15,7 @@ assert.ok(main.includes("ServiceWorkerController.getInstance().setServiceWorkerC
 assert.ok(main.includes("WebResourceResponse blocked = guardNonLocalCleartextRequest(request)") && main.includes("guardNonLocalCleartextRequest(WebResourceRequest request)"), "Normal WebView subrequests are guarded");
 assert.ok(main.includes('if ("http".equals(scheme)) {') && main.includes("if (isAllowedLocalHttpHost(uri.getHost())) return false;"), "Top-level HTTP navigation is allowed only for local hosts");
 assert.ok(main.includes('! "http".equalsIgnoreCase(uri.getScheme())') === false || main.includes('!"http".equalsIgnoreCase(uri.getScheme())'), "HTTP guard checks the cleartext scheme");
-assert.ok(main.includes("String.valueOf(body.length)") && main.includes('403, "Forbidden"'), "Non-local HTTP subrequests return a no-store 403 response");
+assert.ok(main.includes('"Cleartext HTTP is restricted to local network hosts."') && main.includes("String.valueOf(body.length)") && main.includes('403, "Forbidden"') && main.includes('headers.put("Cache-Control", "no-store")'), "Non-local HTTP subrequests return a no-store 403 response");
 assert.ok(main.includes('100 && b >= 64 && b <= 127'), "Tailscale 100.64.0.0/10 IPv4 is allowed");
 assert.ok(main.includes('a == 10') && main.includes('(a == 172 && b >= 16 && b <= 31)') && main.includes('(a == 192 && b == 168)') && main.includes('(a == 169 && b == 254)'), "RFC1918 and link-local ranges are allowlisted");
 assert.ok(main.includes('isAllowedLocalHttpHost(uri.getHost()))) {') && main.includes('DownloadManager.Request request = new DownloadManager.Request(uri);'), "Download Manager rejects non-local cleartext URLs");
