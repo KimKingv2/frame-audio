@@ -2223,9 +2223,11 @@ export function initLibraryUI(options = {}) {
       void Promise.all(missingKinds.map(kind=>ensureCatalogKind(kind,{renderOnComplete:false}))).then(()=>{
         if(state.view!=="now-playing")render();
       }).catch(error=>message(error?.message||"曲庫同步失敗。","error"));
-      const waitingForFirstPage=missingKinds.some(kind=>
-        (!Array.isArray(state[kind])||state[kind].length===0)&&Number(state.catalogCounts[kind])>0
-      );
+      const waitingForFirstPage=missingKinds.some(kind=>{
+        const total=Math.max(0,Number(state.catalogCounts[kind])||0);
+        if(kind==="tracks"&&state.view==="tracks"&&state.tracks.length<total)return total>0;
+        return (!Array.isArray(state[kind])||state[kind].length===0)&&total>0;
+      });
       if(waitingForFirstPage){
         const names={tracks:"歌曲",folders:"資料夾",shows:"Podcast 節目",episodes:"Podcast 單集"};
         message("正在恢復完整曲庫"+missingKinds.map(kind=>names[kind]||kind).join("、")+"……");
