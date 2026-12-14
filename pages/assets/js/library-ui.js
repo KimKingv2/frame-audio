@@ -45,7 +45,7 @@ export function initLibraryUI(options = {}) {
   const QUEUE_OVERSCAN=8;
   const queueVirtualState={
     list:null,canvas:null,pool:[],queue:null,order:null,itemType:"",total:0,
-    rowHeight:0,poolSize:0,start:0,emptyNode:null
+    rowHeight:0,poolSize:0,start:0,emptyNode:null,filterQuery:"",sourceOrder:null
   };
   let catalogBootstrapPromise=null;
   let catalogInitPromise=null;
@@ -2398,40 +2398,75 @@ export function initLibraryUI(options = {}) {
     }
 
     const queue=Array.isArray(state.queue)?state.queue:[];
-    const total=queue.length;
-    if(count)count.textContent=total.toLocaleString();
+    const queueTotal=queue.length;
+    const itemType=state.currentItem?.itemType||"track";
+    const searchQuery=String($("#player-queue-search")?.value||"").trim().toLocaleLowerCase();
+    const sourceOrder=state.shuffleEnabled&&state.shuffleOrder.length===queueTotal?state.shuffleOrder:null;
+    let order=sourceOrder;
+    let total=queueTotal;
+
+    if(searchQuery){
+      if(
+        queueVirtualState.queue===queue&&
+        queueVirtualState.filterQuery===searchQuery&&
+        queueVirtualState.sourceOrder===sourceOrder&&
+        Array.isArray(queueVirtualState.order)
+      ){
+        order=queueVirtualState.order;
+      }else{
+        const baseOrder=sourceOrder||queue.map((_,index)=>index);
+        order=baseOrder.filter(queueIndex=>{
+          const raw=queue[queueIndex];
+          if(!raw)return false;
+          const item=playable(raw,itemType);
+          const searchable=[
+            item.title,item.subtitle,item.album,item.albumArtist,item.showTitle,
+            item.path,pathOf(raw),
+            ...(Array.isArray(item.artists)?item.artists:[]),
+            ...(Array.isArray(item.genres)?item.genres:[])
+          ].filter(Boolean).join(" ").toLocaleLowerCase();
+          return searchable.includes(searchQuery);
+        });
+      }
+      total=order.length;
+    }
+
+    if(count)count.textContent=queueTotal.toLocaleString();
     if(toggle){
-      toggle.setAttribute("aria-label",total?"播放列表，"+total.toLocaleString()+" 首":"播放列表，尚無待播項目");
-      toggle.title=total?"播放列表 · "+total.toLocaleString()+" 首":"播放列表";
-      toggle.classList.toggle("has-queue",total>0);
+      toggle.setAttribute("aria-label",queueTotal?"播放列表，"+queueTotal.toLocaleString()+" 首":"播放列表，尚無待播項目");
+      toggle.title=queueTotal?"播放列表 · "+queueTotal.toLocaleString()+" 首":"播放列表";
+      toggle.classList.toggle("has-queue",queueTotal>0);
     }
     const heading=$("#player-queue-heading");
     const queueLabel=String(state.queueLabel||"播放列表");
-    if(heading){heading.textContent=total?queueLabel:"播放列表";heading.title=total?queueLabel:"播放列表";}
+    if(heading){heading.textContent=queueTotal?queueLabel:"播放列表";heading.title=queueTotal?queueLabel:"播放列表";}
     if(summary){
-      summary.textContent=total
-        ?total.toLocaleString()+" 首 · "+(state.shuffleEnabled?"隨機播放順序":"目前播放順序")+" · 虛擬列表"+
-          (state.queueSyncPending?" · 曲庫同步中，完成後自動擴充":"")
-        :"尚未建立播放佇列";
+      summary.textContent=!queueTotal
+        ?"尚未建立播放佇列"
+        :searchQuery
+          ?total.toLocaleString()+" / "+queueTotal.toLocaleString()+" 首符合搜尋 · "+(state.shuffleEnabled?"隨機播放順序":"目前播放順序")
+          :queueTotal.toLocaleString()+" 首 · "+(state.shuffleEnabled?"隨機播放順序":"目前播放順序")+" · 虛擬列表"+
+            (state.queueSyncPending?" · 曲庫同步中，完成後自動擴充":"");
     }
 
-    if(!total){
+    if(!queueTotal||!total){
+      const emptyMessage=!queueTotal
+        ?"從歌曲、專輯、歌手、資料夾、收藏歌單或 Podcast 節目開始播放，這裡就會顯示待播項目。"
+        :"沒有符合「"+String($("#player-queue-search")?.value||"").trim()+"」的項目。";
       if(!queueVirtualState.emptyNode||queueVirtualState.emptyNode.parentNode!==list){
         const empty=document.createElement("div");
         empty.className="player-queue-empty";
-        empty.textContent="從歌曲、專輯、歌手、資料夾、收藏歌單或 Podcast 節目開始播放，這裡就會顯示待播項目。";
         list.replaceChildren(empty);
         queueVirtualState.emptyNode=empty;
       }
+      queueVirtualState.emptyNode.textContent=emptyMessage;
       Object.assign(queueVirtualState,{
-        list,canvas:null,pool:[],queue,order:null,itemType:"",total:0,
-        rowHeight:0,poolSize:0,start:0
+        list,canvas:null,pool:[],queue,order,itemType,total:0,
+        rowHeight:0,poolSize:0,start:0,filterQuery:searchQuery,sourceOrder
       });
       return;
     }
 
-    const order=state.shuffleEnabled&&state.shuffleOrder.length===total?state.shuffleOrder:null;
-    const itemType=state.currentItem?.itemType||"track";
     const rowHeight=window.matchMedia("(max-width:760px)").matches?QUEUE_ROW_HEIGHT_MOBILE:QUEUE_ROW_HEIGHT_DESKTOP;
     const viewportHeight=Math.max(rowHeight,list.clientHeight||400);
     const visibleCount=Math.ceil(viewportHeight/rowHeight)+1;
@@ -2443,6 +2478,8 @@ export function initLibraryUI(options = {}) {
       !queueVirtualState.canvas.isConnected||
       queueVirtualState.queue!==queue||
       queueVirtualState.order!==order||
+      queueVirtualState.filterQuery!==searchQuery||
+      queueVirtualState.sourceOrder!==sourceOrder||
       queueVirtualState.itemType!==itemType||
       queueVirtualState.total!==total||
       queueVirtualState.rowHeight!==rowHeight||
@@ -2462,12 +2499,13 @@ export function initLibraryUI(options = {}) {
       canvas.append(fragment);
       list.replaceChildren(canvas);
       Object.assign(queueVirtualState,{
-        list,canvas,pool,queue,order,itemType,total,rowHeight,poolSize,start:0,emptyNode:null
+        list,canvas,pool,queue,order,itemType,total,rowHeight,poolSize,start:0,emptyNode:null,
+        filterQuery:searchQuery,sourceOrder
       });
 
       const maxScrollTop=Math.max(0,list.scrollHeight-list.clientHeight);
-      let targetScrollTop=Math.min(previousScrollTop,maxScrollTop);
-      if(options.focusCurrent&&state.queueIndex>=0&&state.queueIndex<total){
+      let targetScrollTop=options.resetScroll?0:Math.min(previousScrollTop,maxScrollTop);
+      if(!options.resetScroll&&options.focusCurrent&&state.queueIndex>=0&&state.queueIndex<queue.length){
         const visibleCurrent=order?order.indexOf(state.queueIndex):state.queueIndex;
         if(visibleCurrent>=0){
           targetScrollTop=Math.min(maxScrollTop,Math.max(0,visibleCurrent*rowHeight-(viewportHeight-rowHeight)/2));
@@ -2484,7 +2522,7 @@ export function initLibraryUI(options = {}) {
       return;
     }
 
-    if(options.focusCurrent&&state.queueIndex>=0&&state.queueIndex<total){
+    if(!options.resetScroll&&options.focusCurrent&&state.queueIndex>=0&&state.queueIndex<queue.length){
       const visibleCurrent=order?order.indexOf(state.queueIndex):state.queueIndex;
       if(visibleCurrent>=0){
         const maxScrollTop=Math.max(0,list.scrollHeight-list.clientHeight);
@@ -3553,6 +3591,17 @@ export function initLibraryUI(options = {}) {
     if(!panel)return;
     const isOpen=!panel.hidden&&!panel.classList.contains("queue-closing");
     setPlayerQueueOpen(!isOpen);
+  });
+  const playerQueueSearch=$("#player-queue-search");
+  let playerQueueSearchComposing=false;
+  playerQueueSearch?.addEventListener("compositionstart",()=>{playerQueueSearchComposing=true;});
+  playerQueueSearch?.addEventListener("compositionend",()=>{
+    playerQueueSearchComposing=false;
+    renderPlayerQueue({resetScroll:true});
+  });
+  playerQueueSearch?.addEventListener("input",event=>{
+    if(playerQueueSearchComposing||event.isComposing)return;
+    renderPlayerQueue({resetScroll:true});
   });
   $("#player-queue-close")?.addEventListener("click",()=>{
     setPlayerQueueOpen(false,true);
