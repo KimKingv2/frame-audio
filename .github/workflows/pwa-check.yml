@@ -45,6 +45,7 @@ jobs:
           node --check pages/assets/js/pwa.js
           node --check pages/assets/js/catalog-cache.js
           node --check pages/assets/js/library-ui.js
+          node --check pages/assets/js/search-normalization.js
           node --check pages/assets/js/app.js
           node --check pages/assets/js/local-openlist-session.js
           node --check .github/scripts/test-openlist-network-policy.mjs
@@ -53,6 +54,9 @@ jobs:
 
       - name: Test manual audio switch transitions
         run: node .github/scripts/test-audio-transition.mjs
+
+      - name: Test Simplified and Traditional Chinese search
+        run: node .github/scripts/test-search-normalization.mjs
 
       - name: Validate PWA manifest, icons and cache boundaries
         run: node .github/scripts/check-pwa.mjs
