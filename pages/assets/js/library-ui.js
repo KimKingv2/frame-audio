@@ -1,6 +1,6 @@
 import { getOpenListFileInfo } from "./openlist-client.js?v=20261117-download-native1";
 import { parseSynchronizedLyrics } from "./player-effects.js?v=20261111-sylt-ms1";
-import { readCatalogCache, openCatalogCache, clearCatalogStore, putCatalogBatch, writeCatalogMeta, readCachedArtwork, writeCachedArtwork, pruneArtworkCache } from "./catalog-cache.js?v=20261213-catalog-sync-rev1";
+import { readCatalogCache, openCatalogCache, clearCatalogStore, putCatalogBatch, writeCatalogMeta, readCachedArtwork, writeCachedArtwork, pruneArtworkCache } from "./catalog-cache.js?v=20261214-track-catalog-paint-r1";
 
 const PERIODS = [["week","近 7 日"],["month","近 30 日"],["year","近 365 日"],["all","全部時間"]];
 const RECENT_TRACKS_CACHE_TTL_MS=30_000;
@@ -50,6 +50,7 @@ export function initLibraryUI(options = {}) {
   let catalogInitPromise=null;
   let catalogSyncPromise=null;
   let catalogKindPromises=new Map();
+  const catalogKindRenderSuppressed=new Set();
   let recentTracksPromise=null;
   let catalogCacheDb=null;
   let catalogMeta=null;
@@ -824,9 +825,18 @@ export function initLibraryUI(options = {}) {
     const label=root.querySelector("[data-catalog-progress-header]");
     if(label)label.textContent=catalogProgressLabel(kind)+" · 每頁 "+TRACKS_PAGE_SIZE+" 首";
   }
+  function updateCatalogLoadingMessage(kind) {
+    if(kind!=="tracks"||state.view!=="tracks")return;
+    const notice=root.querySelector(".library-message.catalog-loading");
+    if(notice)notice.textContent=catalogProgressLabel(kind);
+  }
+  function shouldDeferTrackCatalogPaint(kind) {
+    return kind==="tracks"&&state.view==="tracks";
+  }
   function setCatalogProgress(kind,patch={}) {
     state.catalogProgress[kind]={...(state.catalogProgress[kind]||{}),...patch};
     updateCatalogProgressLabel(kind);
+    updateCatalogLoadingMessage(kind);
   }
   async function persistCatalogMeta(progressPatch={}) {
     catalogMeta={
@@ -946,12 +956,14 @@ export function initLibraryUI(options = {}) {
     if(!config)return;
     if(catalogKindPromises.has(kind)){
       const activePromise=catalogKindPromises.get(kind);
+      if(options.renderOnComplete===false)catalogKindRenderSuppressed.add(kind);
       if(!options.force)return activePromise;
       try{await activePromise;}catch{}
       if(catalogKindPromises.has(kind))return catalogKindPromises.get(kind);
     }
     if(state.catalogKindsLoaded[kind]&&!options.force)return;
     const promise=(async()=>{
+      const deferTrackPaint=()=>shouldDeferTrackCatalogPaint(kind);
       if(!state.homeReady)await load();
       const startingTotal=Math.max(0,Number(state.catalogCounts[kind])||0);
       setCatalogProgress(kind,{
@@ -973,7 +985,7 @@ export function initLibraryUI(options = {}) {
             if(firstCacheBatchPainted||!batch.length)return;
             firstCacheBatchPainted=true;
             state[kind]=mergeCatalogKindItems(kind,state[kind],batch);
-            if(catalogKindsForView(state.view).includes(kind))render();
+            if(catalogKindsForView(state.view).includes(kind)&&!deferTrackPaint())render();
           }
         });
         catalogCacheDb=cached?.db||catalogCacheDb;
@@ -992,7 +1004,7 @@ export function initLibraryUI(options = {}) {
       }else if(cachedRows.length){
         state[kind]=mergeCatalogKindItems(kind,state[kind],cachedRows);
       }
-      if(!options.force&&state[kind].length&&catalogKindsForView(state.view).includes(kind)){
+      if(!options.force&&state[kind].length&&catalogKindsForView(state.view).includes(kind)&&!deferTrackPaint()){
         render();
       }
 
@@ -1033,7 +1045,7 @@ export function initLibraryUI(options = {}) {
         state.catalogKindsLoaded[kind]=true;
         state.loaded=allCatalogKindsLoaded();
         setCatalogProgress(kind,{phase:"complete",synced:state[kind].length,total:expectedCount});
-        if(catalogKindsForView(state.view).includes(kind))render();
+        if(options.renderOnComplete!==false&&!catalogKindRenderSuppressed.has(kind)&&catalogKindsForView(state.view).includes(kind))render();
         return;
       }
       state.catalogKindsLoaded[kind]=false;
@@ -1102,7 +1114,7 @@ export function initLibraryUI(options = {}) {
         });
         if(firstPage){
           firstPage=false;
-          if(catalogKindsForView(state.view).includes(kind))render();
+          if(catalogKindsForView(state.view).includes(kind)&&!deferTrackPaint())render();
         }
         cursor=nextCursor;
         batchNumber+=1;
@@ -1115,7 +1127,7 @@ export function initLibraryUI(options = {}) {
         [kind]:{cursor:"",total,complete:true,revision:currentRevision}
       });
       setCatalogProgress(kind,{phase:"complete",synced:state[kind].length,total});
-      if(catalogKindsForView(state.view).includes(kind))render();
+      if(options.renderOnComplete!==false&&!catalogKindRenderSuppressed.has(kind)&&catalogKindsForView(state.view).includes(kind))render();
       console.info("[FRAME Audio] Catalogue category sync completed",{
         kind,count:state[kind].length,total,indexedDB:!!catalogCacheDb,resumedWithCursor:!!savedCursor
       });
@@ -1126,7 +1138,10 @@ export function initLibraryUI(options = {}) {
       });
       console.warn("[FRAME Audio] "+kind+" catalogue load interrupted; saved pages remain available.",error);
       throw error;
-    }).finally(()=>catalogKindPromises.delete(kind));
+    }).finally(()=>{
+      catalogKindPromises.delete(kind);
+      catalogKindRenderSuppressed.delete(kind);
+    });
     catalogKindPromises.set(kind,promise);
     return promise;
   }
@@ -2205,7 +2220,7 @@ export function initLibraryUI(options = {}) {
     const requiredKinds=catalogKindsForView(state.view);
     const missingKinds=requiredKinds.filter(kind=>!state.catalogKindsLoaded[kind]);
     if(missingKinds.length){
-      void Promise.all(missingKinds.map(kind=>ensureCatalogKind(kind))).then(()=>{
+      void Promise.all(missingKinds.map(kind=>ensureCatalogKind(kind,{renderOnComplete:false}))).then(()=>{
         if(state.view!=="now-playing")render();
       }).catch(error=>message(error?.message||"曲庫同步失敗。","error"));
       const waitingForFirstPage=missingKinds.some(kind=>
@@ -2213,7 +2228,14 @@ export function initLibraryUI(options = {}) {
       );
       if(waitingForFirstPage){
         const names={tracks:"歌曲",folders:"資料夾",shows:"Podcast 節目",episodes:"Podcast 單集"};
-        message("正在從本機快取恢復或續讀"+missingKinds.map(kind=>names[kind]||kind).join("、")+"……");
+        message("正在恢復完整曲庫"+missingKinds.map(kind=>names[kind]||kind).join("、")+"……");
+        if(state.view==="tracks"){
+          const notice=root.querySelector(".library-message");
+          if(notice){
+            notice.classList.add("catalog-loading");
+            notice.textContent=catalogProgressLabel("tracks");
+          }
+        }
         return;
       }
     }
