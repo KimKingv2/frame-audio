@@ -54,21 +54,22 @@ function ipv4Octets(hostname) {
   const octets = hostname.split(".").map(Number);
   return octets.every(value => Number.isInteger(value) && value >= 0 && value <= 255) ? octets : null;
 }
-function isPrivateIpv4(hostname) {
+function isLocalIpv4(hostname) {
   const ip = ipv4Octets(hostname);
   if (!ip) return false;
   const [a, b] = ip;
   return a === 10 ||
     (a === 172 && b >= 16 && b <= 31) ||
     (a === 192 && b === 168) ||
-    (a === 169 && b === 254);
+    (a === 169 && b === 254) ||
+    (a === 100 && b >= 64 && b <= 127);
 }
 export function openListTargetAddressSpace(value) {
   let url;
   try { url = new URL(String(value || "")); } catch { return ""; }
   const hostname = url.hostname.toLowerCase();
   if (["localhost", "127.0.0.1", "[::1]"].includes(hostname) || hostname.startsWith("127.")) return "loopback";
-  if (isPrivateIpv4(hostname)) return "local";
+  if (isLocalIpv4(hostname)) return "local";
   return "";
 }
 export function openListNetworkFetchOptions(value) {
@@ -83,7 +84,7 @@ export function normalizeOpenListUrl(value) {
   const loopback = openListTargetAddressSpace(url.href) === "loopback";
   const privateLan = openListTargetAddressSpace(url.href) === "local";
   if (url.protocol === "http:" && !loopback && !privateLan) {
-    throw new Error("HTTP 只允許本機迴圈位址或私有區域網路 IPv4（10.x、172.16–31.x、192.168.x、169.254.x）。其他網域必須使用 HTTPS。");
+    throw new Error("HTTP 只允許本機迴圈位址、私有／區域網路 IPv4（10.x、172.16–31.x、192.168.x、169.254.x）或 Tailscale IPv4（100.64.0.0/10）。其他網域必須使用 HTTPS。");
   }
   if (url.username || url.password || url.search || url.hash) throw new Error("OpenList 網址不可包含帳號、密碼、查詢參數或片段。");
   return url.origin + url.pathname.replace(/\/+$/, "");
