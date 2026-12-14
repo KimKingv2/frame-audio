@@ -24,6 +24,9 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.ServiceWorkerClient;
+import android.webkit.ServiceWorkerController;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -33,6 +36,8 @@ import android.os.Looper;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 import java.lang.ref.WeakReference;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -51,6 +56,8 @@ import org.json.JSONObject;
 
 import java.util.Collections;
 import java.util.Locale;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public final class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 4107;
@@ -175,7 +182,9 @@ public final class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        // HTTP is permitted only for explicitly configured loopback/LAN/Tailscale
+        // OpenList endpoints. Both WebView and Service Worker requests are guarded below.
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
@@ -190,7 +199,22 @@ public final class MainActivity extends Activity {
         cookieManager.setAcceptCookie(true);
         cookieManager.setAcceptThirdPartyCookies(webView, true);
 
+        // Keep the same local-only cleartext boundary for requests initiated
+        // from a Service Worker as for ordinary WebView subresources.
+        ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
+                return guardNonLocalCleartextRequest(request);
+            }
+        });
+
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                WebResourceResponse blocked = guardNonLocalCleartextRequest(request);
+                if (blocked != null) return blocked;
+                return super.shouldInterceptRequest(view, request);
+            }
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return handleNavigation(request.getUrl());
@@ -412,6 +436,28 @@ public final class MainActivity extends Activity {
                 || (a == 100 && b >= 64 && b <= 127);
     }
 
+    /**
+     * HTTP is permitted only for user-configured loopback, private LAN,
+     * link-local and Tailscale IPv4 endpoints. All other cleartext requests
+     * are rejected before they reach the WebView network stack.
+     */
+    private WebResourceResponse guardNonLocalCleartextRequest(WebResourceRequest request) {
+        if (request == null) return null;
+        Uri uri = request.getUrl();
+        if (!"http".equalsIgnoreCase(uri.getScheme()) || isAllowedLocalHttpHost(uri.getHost())) {
+            return null;
+        }
+        byte[] body = "{\\"error\\":\\"Cleartext HTTP is restricted to local network hosts.\\"}"
+                .getBytes(StandardCharsets.UTF_8);
+        Map<String, String> headers = new LinkedHashMap<>();
+        headers.put("Cache-Control", "no-store");
+        headers.put("Content-Length", String.valueOf(body.length));
+        return new WebResourceResponse(
+                "application/json", "UTF-8", 403, "Forbidden", headers,
+                new ByteArrayInputStream(body)
+        );
+    }
+
     private void suppressTouchHighlight(WebView view, String url) {
         Uri pageUri = Uri.parse(url);
         Uri appUri = Uri.parse(BuildConfig.WEB_APP_URL);
@@ -448,11 +494,16 @@ public final class MainActivity extends Activity {
     }
 
     private boolean handleNavigation(Uri uri) {
-        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase();
-        if ("https".equals(scheme) || "http".equals(scheme)) {
-            // Keep navigation in this WebView so Cloudflare Access can complete
-            // its redirects and persist its session cookies in the same store.
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        if ("https".equals(scheme)) {
+            // Keep HTTPS navigation in this WebView so Cloudflare Access can
+            // complete its redirects and persist its session cookies.
             return false;
+        }
+        if ("http".equals(scheme)) {
+            if (isAllowedLocalHttpHost(uri.getHost())) return false;
+            Toast.makeText(this, "安全限制：只允許連接本機或私有網路 OpenList 使用 HTTP。", Toast.LENGTH_LONG).show();
+            return true;
         }
 
         if ("about".equals(scheme) || "blob".equals(scheme)) {
@@ -532,8 +583,10 @@ public final class MainActivity extends Activity {
 
     private void startDownload(String url, String userAgent, String contentDisposition, String mimeType) {
         Uri uri = Uri.parse(url);
-        if (!"https".equalsIgnoreCase(uri.getScheme())) {
-            Toast.makeText(this, "為了保護登入資料，只允許下載 HTTPS 連結。", Toast.LENGTH_LONG).show();
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        if (!"https".equals(scheme)
+                && !("http".equals(scheme) && isAllowedLocalHttpHost(uri.getHost()))) {
+            Toast.makeText(this, "安全限制：只允許 HTTPS 或本機／私有網路 HTTP 下載。", Toast.LENGTH_LONG).show();
             return;
         }
 
