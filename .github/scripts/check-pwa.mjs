@@ -79,10 +79,13 @@ const mediaExclusion = worker.indexOf('if (request.destination === "audio" || re
 const staticDispatch = worker.indexOf("if (isCacheableStaticAsset(url))", fetchHandler);
 assert.ok(fetchHandler >= 0 && apiExclusion >= 0 && rangeExclusion >= 0 && mediaExclusion >= 0 && staticDispatch >= 0, "API, Range, audio/video and static-resource guards are required.");
 assert.ok(apiExclusion < staticDispatch && rangeExclusion < staticDispatch && mediaExclusion < staticDispatch, "Network-only guards must run before static caching.");
-assert.match(worker, /frame-audio-pwa-shell-v7/);
+assert.match(worker, /frame-audio-pwa-shell-v8/);
 assert.ok(corePaths.includes("/assets/js/local-openlist-session.js?v=20261214-local-openlist-clear-confirm-r1"), "Secure Local OpenList session module is precached");
 assert.ok(corePaths.includes("/assets/js/openlist-client.js?v=20261214-tailscale-local1"), "OpenList client with the Tailscale local-network allowlist is precached");
-assert.ok(corePaths.includes("/assets/js/app.js?v=20261214-local-openlist-clear-confirm-r1"), "Audio app bundle loads the current OpenList client version");
+assert.ok(corePaths.includes("/assets/js/app.js?v=20261214-track-switch-pop-r1"), "Audio app bundle includes the current track-switch player module");
+assert.ok(corePaths.includes("/assets/js/library-ui.js?v=20261214-track-switch-pop-r1"), "Updated player module is precached");
+assert.ok(corePaths.includes("/assets/js/player-effects.js?v=20261214-track-switch-pop-r1"), "Audio transition controller module is precached");
+assert.ok(player.includes('from "./player-effects.js?v=20261214-track-switch-pop-r1"'), "Player imports the versioned audio transition controller");
 assert.ok(client.includes("(a === 100 && b >= 64 && b <= 127)") && client.includes("function isLocalIpv4"), "Audio Web allows Tailscale IPv4 100.64.0.0/10 only as a local address space");
 assert.ok(client.includes("100.64.0.0/10"), "Audio Web explains its Tailscale HTTP allowlist");
 assert.ok(localSession.includes('window.crypto.subtle.generateKey(') && localSession.includes('{ name: "AES-GCM", length: 256 }') && localSession.includes('    false,\n    ["encrypt", "decrypt"]'), "Web credentials use a non-exportable AES-GCM key");
@@ -94,6 +97,15 @@ assert.ok(app.includes("if (clearError) {") && app.includes("尚未完成登出"
 assert.ok(localSession.includes("requireNativeClear = false") && localSession.includes("尚不能確認原生憑證已清除"), "Audio native credential clearing reports missing or failed Keystore bridge confirmation");
 assert.ok(androidMain.includes("WebViewFeature.WEB_MESSAGE_LISTENER") && androidMain.includes('https://frame-audio.pages.dev') && androidMain.includes("EncryptedLocalOpenListStore"), "Android credential bridge is restricted to the exact Audio origin");
 assert.ok(androidCredentialStore.includes('"AndroidKeyStore"') && androidCredentialStore.includes('"AES/GCM/NoPadding"'), "Android credentials use AES-GCM backed by Android Keystore");
+
+// Manual track switches fade the current media element down and restore its
+// original level after the next source starts, without changing direct streams.
+assert.ok(player.includes("createAudioVolumeTransitionController(audio)"));
+assert.ok(player.includes("audioTransitions.fadeOut(45,isCurrentRequest)"));
+assert.ok(player.includes("audioTransitions.fadeIn(65,isCurrentRequest)"));
+assert.ok(player.includes("audioTransitions.cancel();"));
+assert.ok(player.includes("audioTransitions.restore();"));
+assert.ok(player.includes("await audio.play();"));
 
 // Audio playback remains direct HTMLAudio streaming. Preserve the existing
 // next-track preload while keeping original audio bytes out of app-owned stores.

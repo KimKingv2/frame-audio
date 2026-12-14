@@ -1,3 +1,126 @@
+/**
+ * Smoothly attenuate the shared HTMLMediaElement around manual track changes.
+ * HTMLMediaElement.volume is ignored by some mobile browsers (notably certain
+ * iOS WebKit paths); in that case we detect the no-op write and keep playback
+ * at its original level rather than leaving the player muted.
+ */
+export function createAudioVolumeTransitionController(audio, scheduler = {}) {
+  const requestFrame = scheduler.requestAnimationFrame ||
+    (callback => globalThis.requestAnimationFrame(callback));
+  const cancelFrame = scheduler.cancelAnimationFrame ||
+    (handle => globalThis.cancelAnimationFrame(handle));
+  const now = scheduler.now || (() => performance.now());
+  let activeTransition = null;
+  let restoreVolumeAfterSwitch = null;
+
+  function setVolume(value) {
+    try {
+      audio.volume = Math.max(0, Math.min(1, value));
+      return Number(audio.volume);
+    } catch {
+      return NaN;
+    }
+  }
+
+  function cancelActiveTransition() {
+    const transition = activeTransition;
+    if (!transition) return false;
+    activeTransition = null;
+    if (transition.frame !== null) {
+      try { cancelFrame(transition.frame); } catch {}
+    }
+    setVolume(transition.restoreVolume);
+    transition.resolve(false);
+    return true;
+  }
+
+  function rampTo(targetVolume, durationMs, shouldContinue, restoreVolume) {
+    cancelActiveTransition();
+    const from = Number(audio?.volume);
+    const target = Math.max(0, Math.min(1, Number(targetVolume)));
+    if (!Number.isFinite(from) || !Number.isFinite(target)) return Promise.resolve(false);
+    if (Math.abs(from - target) < 0.001) return Promise.resolve(true);
+
+    const duration = Math.max(1, Number(durationMs) || 1);
+    return new Promise(resolve => {
+      const transition = {
+        frame: null,
+        restoreVolume: Number.isFinite(restoreVolume) ? restoreVolume : from,
+        resolve
+      };
+      activeTransition = transition;
+      const startedAt = now();
+
+      const step = timestamp => {
+        if (activeTransition !== transition) return;
+        if (typeof shouldContinue === "function" && !shouldContinue()) {
+          cancelActiveTransition();
+          return;
+        }
+
+        const currentTime = Number.isFinite(timestamp) ? timestamp : now();
+        const progress = Math.max(0, Math.min(1, (currentTime - startedAt) / duration));
+        const nextVolume = from + (target - from) * progress;
+        const actualVolume = setVolume(nextVolume);
+
+        // Some media engines expose volume but ignore writes. Abort the
+        // transition immediately and restore the previous audible level.
+        if (!Number.isFinite(actualVolume) || Math.abs(actualVolume - nextVolume) > 0.025) {
+          cancelActiveTransition();
+          return;
+        }
+
+        if (progress >= 1) {
+          activeTransition = null;
+          resolve(true);
+          return;
+        }
+        transition.frame = requestFrame(step);
+      };
+
+      transition.frame = requestFrame(step);
+    });
+  }
+
+  async function fadeOut(durationMs = 45, shouldContinue) {
+    if (!audio || audio.paused) return null;
+    const originalVolume = restoreVolumeAfterSwitch ?? Number(audio.volume);
+    if (!Number.isFinite(originalVolume) || originalVolume <= 0) return null;
+
+    const completed = await rampTo(0, durationMs, shouldContinue, originalVolume);
+    if (!completed) return null;
+    restoreVolumeAfterSwitch = originalVolume;
+    return originalVolume;
+  }
+
+  async function fadeIn(durationMs = 65, shouldContinue) {
+    if (!Number.isFinite(restoreVolumeAfterSwitch)) return false;
+    const targetVolume = restoreVolumeAfterSwitch;
+    const completed = await rampTo(targetVolume, durationMs, shouldContinue, targetVolume);
+    // A cancelled transition restores the target volume. Do not clear a newer
+    // transition's pending baseline if another switch has already started.
+    if (completed || !activeTransition) restoreVolumeAfterSwitch = null;
+    return completed;
+  }
+
+  function cancel() {
+    // Used when a newer play request supersedes an in-flight ramp. If the
+    // previous fade-out already completed, retain its baseline for the next
+    // track to fade back in.
+    cancelActiveTransition();
+  }
+
+  function restore() {
+    cancelActiveTransition();
+    if (Number.isFinite(restoreVolumeAfterSwitch)) {
+      setVolume(restoreVolumeAfterSwitch);
+    }
+    restoreVolumeAfterSwitch = null;
+  }
+
+  return { cancel, restore, fadeOut, fadeIn };
+}
+
 export const EQ_BANDS = Object.freeze([
   {frequency:55,label:"55",shortLabel:"55"},
   {frequency:77,label:"77",shortLabel:"77"},
