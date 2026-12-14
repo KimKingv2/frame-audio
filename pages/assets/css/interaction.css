@@ -804,6 +804,18 @@
   box-shadow:0 22px 70px rgba(0,0,0,.5);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
 }
 body.desktop-sidebar-collapsed .player-queue-panel{right:90px;width:min(420px,calc(100vw - 120px))}
+.player-queue-search-wrap{flex:0 0 auto;padding:12px 16px 9px}
+.player-queue-search{
+  display:block;width:100%;min-height:38px;padding:9px 12px;
+  border:1px solid rgba(206,184,239,.13);border-radius:11px;
+  color:#eee8f6;background:rgba(8,7,12,.34);font-size:11px;
+  outline:none;transition:border-color .16s ease,box-shadow .16s ease,background .16s ease;
+}
+.player-queue-search::placeholder{color:#92879f}
+.player-queue-search:focus-visible{
+  border-color:rgba(177,139,224,.56);background:rgba(8,7,12,.48);
+  box-shadow:0 0 0 3px rgba(146,108,191,.12);
+}
 .player-queue-header{
   display:flex;align-items:center;justify-content:space-between;gap:14px;flex:0 0 auto;
   padding:17px 18px 14px;border-bottom:1px solid rgba(206,184,239,.1);
@@ -818,7 +830,7 @@ body.desktop-sidebar-collapsed .player-queue-panel{right:90px;width:min(420px,ca
   font-size:22px;line-height:1;cursor:pointer;
 }
 .player-queue-close:hover{color:#fff;background:rgba(255,255,255,.1)}
-.player-queue-list{min-height:70px;max-height:min(54vh,460px);overflow-y:auto;overscroll-behavior:contain;padding:7px}
+.player-queue-list{flex:1 1 auto;min-height:70px;max-height:none;overflow-y:auto;overscroll-behavior:contain;padding:7px}
 .player-queue-empty{padding:25px 18px;color:#93899f;font-size:11px;line-height:1.8;text-align:center}
 .player-queue-item{
   display:flex;align-items:center;gap:11px;width:100%;min-height:58px;padding:8px 10px;
@@ -860,7 +872,7 @@ body.desktop-sidebar-collapsed .player-queue-panel{right:90px;width:min(420px,ca
 }
 @media(max-width:760px){
   .player-queue-panel{right:10px;bottom:calc(88px + env(safe-area-inset-bottom));width:min(420px,calc(100vw - 20px));max-height:min(58vh,480px)}
-  .player-queue-list{max-height:min(50vh,400px)}
+  .player-queue-list{max-height:none}
   .player-queue-header{padding:14px 15px 12px}
   .player-queue-item{min-height:54px;padding:7px 8px}
   .dock-transport-host{
