@@ -11,7 +11,7 @@
 - 關閉 Android WebView 的預設焦點裝飾，並只在 FRAME Audio 網站頁面停用觸控藍色高亮與觸控後的非鍵盤焦點外框；鍵盤導覽的 `:focus-visible` 提示保留。
 - Android 返回鍵改由網站 UI 層級處理：先關閉對話框、手機導覽抽屜與播放佇列，再收起正在播放詳情、返回專輯／節目／資料夾／歌單上一層；其他主區域返回 Music。位於 Music 最上層時將 App 收到桌面，不呼叫 `finish()`，讓 WebView 與背景播放服務繼續存活。Cloudflare Access 等外部登入頁仍保留一般網頁歷史返回。網頁影片全螢幕可用返回鍵退出。
 - 支援網頁檔案選擇器與 HTTPS 下載，下載交由 Android Download Manager 處理。
-- 不允許混合內容、檔案 URL 讀取或忽略 TLS 憑證錯誤；WebView 的相機、麥克風等網頁權限預設拒絕。
+- WebView 只允許 HTTPS 公網流量；為 Local OpenList 明確允許 loopback、RFC1918 私有 LAN、link-local 與 Tailscale IPv4（100.64.0.0/10）的 HTTP。Android Network Security Config 在平台層開放 cleartext 後，由 MainActivity 同時攔截一般 WebView 與 Service Worker 請求，並限制 Download Manager：非本地 HTTP 一律 403／拒絕，其他來源必須 HTTPS。檔案 URL 讀取與忽略 TLS 憑證錯誤仍禁止；相機、麥克風等網頁權限預設拒絕。
 - Android 原生 `MediaPlaybackService` 使用 Foreground Service 與 `MediaSession`，將 Web 播放器的歌曲／節目名稱、歌手／作者、專輯與封面同步到系統媒體控制；提供播放／暫停、上一首、下一首及進度定位，供鎖屏、通知欄與系統媒體控制使用。音訊本身仍由 WebView 的 HTML5 Audio 播放，不另行下載或複製音訊。 從最近使用的 App 清單移除整個 App 工作階段時，會停止原生媒體服務、釋放 MediaSession 並移除通知；單純按 Home 退到背景不會觸發此清理，仍可繼續播放。
 
 ## PWA 與 Android 原生外殼的關係

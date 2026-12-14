@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+      FRAME Audio permits cleartext at the platform layer only because Local OpenList
+      may run on loopback, RFC1918/link-local LAN, or Tailscale 100.64.0.0/10.
+      MainActivity enforces this allowlist for WebView, Service Worker and DownloadManager
+      requests. Public endpoints and all normal cloud-drive traffic must use HTTPS.
+    -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
