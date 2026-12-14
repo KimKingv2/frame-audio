@@ -80,7 +80,7 @@ assert.ok(fetchHandler >= 0 && apiExclusion >= 0 && rangeExclusion >= 0 && media
 assert.ok(apiExclusion < staticDispatch && rangeExclusion < staticDispatch && mediaExclusion < staticDispatch, "Network-only guards must run before static caching.");
 assert.match(worker, /frame-audio-pwa-shell-v5/);
 assert.ok(corePaths.includes("/assets/js/local-openlist-session.js?v=20261214-local-openlist-secure-r1"), "Secure Local OpenList session module is precached");
-assert.ok(localSession.includes('name: "AES-GCM"') && localSession.includes('length: 256') && localSession.includes('extractable') === false, "Web credentials use a non-exportable AES-GCM key");
+assert.ok(localSession.includes('window.crypto.subtle.generateKey(') && localSession.includes('{ name: "AES-GCM", length: 256 }') && localSession.includes('    false,\n    ["encrypt", "decrypt"]'), "Web credentials use a non-exportable AES-GCM key");
 assert.ok(localSession.includes('indexedDB.open(SESSION_DB, 1)'), "Web credentials are persisted in IndexedDB");
 assert.ok(localSession.includes('Android Keystore') && localSession.includes('FrameAudioLocalOpenListSecure'), "Android credentials use the native secure bridge");
 assert.ok(app.includes("await restoreLocalOpenListSession();") && app.includes("await persistLocalOpenListSession(token, candidateBaseUrl);"), "Audio restores and persists local credentials asynchronously");
@@ -140,8 +140,8 @@ assert.ok(player.includes("function updateCatalogLoadingMessage(kind)"), "All-tr
 assert.match(androidMain, /webView\.clearCache\(true\)/);
 assert.match(androidMain, /settings\.setCacheMode\(WebSettings\.LOAD_NO_CACHE\)/);
 assert.match(androidMain, /settings\.setDomStorageEnabled\(true\)/);
-assert.match(androidGradle, /versionCode = 3/);
-assert.ok(androidGradle.includes('versionName = "0.1.2"'));
+assert.match(androidGradle, /versionCode = 4/);
+assert.ok(androidGradle.includes('versionName = "0.1.3"'));
 
 console.log("PWA, original-media protection and encrypted Local OpenList session validation passed.");
 console.log("Manifest, app shell, API/Range/audio exclusions, direct streaming, next-track preload, artwork-only Android IndexedDB cache and Android no-cache settings are valid.");
