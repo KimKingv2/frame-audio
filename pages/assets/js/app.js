@@ -2,7 +2,7 @@ import { listOpenListDirectory, joinOpenListPath, formatBytes, probeOpenListAudi
 import { inspectAudioMetadata } from "./metadata-inspector.js?v=20261117-download-native1";
 import { runPodcastBatch, indexPodcastEpisode } from "./podcast-scanner.js?v=20261208-scan-time-limit-20000s";
 import { initLibraryUI } from "./library-ui.js?v=20261214-track-catalog-paint-r1";
-import { restoreLocalOpenListSession as restoreStoredLocalOpenListSession, saveLocalOpenListSession, clearLocalOpenListSession as clearStoredLocalOpenListSession } from "./local-openlist-session.js?v=20261214-local-openlist-secure-r1";
+import { restoreLocalOpenListSession as restoreStoredLocalOpenListSession, saveLocalOpenListSession, clearLocalOpenListSession as clearStoredLocalOpenListSession } from "./local-openlist-session.js?v=20261214-local-openlist-clear-confirm-r1";
 
 const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape|dsf|dff)$/i;
 (() => {
@@ -351,10 +351,11 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
     return saved;
   }
   async function clearLocalOpenListSession() {
+    const requireNativeClear = localSessionStorageLabel === "Android Keystore";
+    await clearStoredLocalOpenListSession({ requireNativeClear });
     localSessionToken = "";
     localSessionPersisted = false;
     localSessionStorageLabel = "";
-    await clearStoredLocalOpenListSession();
   }
   function updateLocalOpenListSessionUI() {
     const button = $("#logout-local-openlist");
@@ -493,6 +494,17 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
     let clearError = null;
     try { await clearLocalOpenListSession(); }
     catch (error) { clearError = error; }
+    if (clearError) {
+      updateLocalOpenListSessionUI();
+      const status = $("#provider-settings-status");
+      const message = "尚未完成登出，裝置加密憑證清理未獲確認：" + (clearError.message || clearError);
+      setResult(message);
+      if (status) {
+        status.textContent = message;
+        status.className = "statusbox error";
+      }
+      return;
+    }
     if (activeProvider === "local") {
       connected = false;
       applyActiveOpenListProvider("local");
@@ -500,17 +512,13 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
       listBox.replaceChildren();
       $("#connection-label").textContent = "區域網路 OpenList 等待登入";
       $("#connection-dot").style.background = "#8b8294";
-      setResult(clearError
-        ? "目前頁面已退出登入，但裝置加密憑證清理未能完整確認：" + (clearError.message || clearError)
-        : "已登出區域網路 OpenList。加密 Token 與金鑰已清除；網址與帳號仍保存在此裝置，下次使用時可手動重新登入。");
+      setResult("已登出區域網路 OpenList。加密 Token 與金鑰已清除；網址與帳號仍保存在此裝置，下次使用時可手動重新登入。");
     }
     updateLocalOpenListSessionUI();
     const status = $("#provider-settings-status");
     if (status) {
-      status.textContent = clearError
-        ? "已退出目前頁面登入，但憑證清理需要檢查：" + (clearError.message || clearError)
-        : "已登出區域網路 OpenList；本機加密 Token 與金鑰已刪除，網址及帳號保留。";
-      status.className = clearError ? "statusbox error" : "statusbox";
+      status.textContent = "已登出區域網路 OpenList；本機加密 Token 與金鑰已刪除，網址及帳號保留。";
+      status.className = "statusbox";
     }
   }
 
