@@ -447,8 +447,7 @@ public final class MainActivity extends Activity {
         if (!"http".equalsIgnoreCase(uri.getScheme()) || isAllowedLocalHttpHost(uri.getHost())) {
             return null;
         }
-        byte[] body = "{\\"error\\":\\"Cleartext HTTP is restricted to local network hosts.\\"}"
-                .getBytes(StandardCharsets.UTF_8);
+        byte[] body = "Cleartext HTTP is restricted to local network hosts.".getBytes(StandardCharsets.UTF_8);
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("Cache-Control", "no-store");
         headers.put("Content-Length", String.valueOf(body.length));
