@@ -288,15 +288,17 @@ export async function saveLocalOpenListSession({ baseUrl, token }) {
   };
 }
 
-export async function clearLocalOpenListSession() {
+export async function clearLocalOpenListSession({ requireNativeClear = false } = {}) {
   let nativeError = null;
   if (isAndroidShell()) {
     const bridge = getNativeBridge();
     if (bridge) {
       const result = await nativeRequest("clear");
       if (!result?.ok || !result.cleared) {
-        nativeError = new Error("Android Keystore 憑證清除未獲確認。");
+        nativeError = new Error("Android Keystore 憑證清除未獲確認。請保持 App 開啟後重試登出。");
       }
+    } else if (requireNativeClear) {
+      nativeError = new Error("目前無法連接 Android Keystore 安全橋接，尚不能確認原生憑證已清除。請重開 App 後重試登出。");
     }
   }
   await clearBrowserSession();

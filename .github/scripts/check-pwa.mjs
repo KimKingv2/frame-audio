@@ -79,17 +79,19 @@ const mediaExclusion = worker.indexOf('if (request.destination === "audio" || re
 const staticDispatch = worker.indexOf("if (isCacheableStaticAsset(url))", fetchHandler);
 assert.ok(fetchHandler >= 0 && apiExclusion >= 0 && rangeExclusion >= 0 && mediaExclusion >= 0 && staticDispatch >= 0, "API, Range, audio/video and static-resource guards are required.");
 assert.ok(apiExclusion < staticDispatch && rangeExclusion < staticDispatch && mediaExclusion < staticDispatch, "Network-only guards must run before static caching.");
-assert.match(worker, /frame-audio-pwa-shell-v6/);
-assert.ok(corePaths.includes("/assets/js/local-openlist-session.js?v=20261214-local-openlist-secure-r1"), "Secure Local OpenList session module is precached");
+assert.match(worker, /frame-audio-pwa-shell-v7/);
+assert.ok(corePaths.includes("/assets/js/local-openlist-session.js?v=20261214-local-openlist-clear-confirm-r1"), "Secure Local OpenList session module is precached");
 assert.ok(corePaths.includes("/assets/js/openlist-client.js?v=20261214-tailscale-local1"), "OpenList client with the Tailscale local-network allowlist is precached");
-assert.ok(corePaths.includes("/assets/js/app.js?v=20261214-tailscale-local1"), "Audio app bundle loads the current OpenList client version");
+assert.ok(corePaths.includes("/assets/js/app.js?v=20261214-local-openlist-clear-confirm-r1"), "Audio app bundle loads the current OpenList client version");
 assert.ok(client.includes("(a === 100 && b >= 64 && b <= 127)") && client.includes("function isLocalIpv4"), "Audio Web allows Tailscale IPv4 100.64.0.0/10 only as a local address space");
 assert.ok(client.includes("100.64.0.0/10"), "Audio Web explains its Tailscale HTTP allowlist");
 assert.ok(localSession.includes('window.crypto.subtle.generateKey(') && localSession.includes('{ name: "AES-GCM", length: 256 }') && localSession.includes('    false,\n    ["encrypt", "decrypt"]'), "Web credentials use a non-exportable AES-GCM key");
 assert.ok(localSession.includes('indexedDB.open(SESSION_DB, 1)'), "Web credentials are persisted in IndexedDB");
 assert.ok(localSession.includes('Android Keystore') && localSession.includes('FrameAudioLocalOpenListSecure'), "Android credentials use the native secure bridge");
 assert.ok(app.includes("await restoreLocalOpenListSession();") && app.includes("await persistLocalOpenListSession(token, candidateBaseUrl);"), "Audio restores and persists local credentials asynchronously");
-assert.ok(app.includes("await clearLocalOpenListSession();"), "Audio logout and auth-expiry paths clear persistent credentials");
+assert.ok(app.includes('localSessionStorageLabel === "Android Keystore"') && app.includes("requireNativeClear"), "Audio logout requires native confirmation when credentials were saved in Android Keystore");
+assert.ok(app.includes("if (clearError) {") && app.includes("尚未完成登出"), "Audio keeps the logout state visible when secure deletion cannot be confirmed");
+assert.ok(localSession.includes("requireNativeClear = false") && localSession.includes("尚不能確認原生憑證已清除"), "Audio native credential clearing reports missing or failed Keystore bridge confirmation");
 assert.ok(androidMain.includes("WebViewFeature.WEB_MESSAGE_LISTENER") && androidMain.includes('https://frame-audio.pages.dev') && androidMain.includes("EncryptedLocalOpenListStore"), "Android credential bridge is restricted to the exact Audio origin");
 assert.ok(androidCredentialStore.includes('"AndroidKeyStore"') && androidCredentialStore.includes('"AES/GCM/NoPadding"'), "Android credentials use AES-GCM backed by Android Keystore");
 
