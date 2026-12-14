@@ -1,6 +1,7 @@
 import { getOpenListFileInfo } from "./openlist-client.js?v=20261117-download-native1";
 import { parseSynchronizedLyrics, createAudioVolumeTransitionController } from "./player-effects.js?v=20261214-track-switch-pop-r1";
 import { readCatalogCache, openCatalogCache, clearCatalogStore, putCatalogBatch, writeCatalogMeta, readCachedArtwork, writeCachedArtwork, pruneArtworkCache } from "./catalog-cache.js?v=20261214-track-catalog-paint-r1";
+import { normalizeSearchText } from "./search-normalization.js?v=20261214-bilingual-search-r1";
 
 const PERIODS = [["week","近 7 日"],["month","近 30 日"],["year","近 365 日"],["all","全部時間"]];
 const RECENT_TRACKS_CACHE_TTL_MS=30_000;
@@ -1372,10 +1373,10 @@ export function initLibraryUI(options = {}) {
       }
       const currentId=String(currentItem.id||currentItem.item_id||"");
       const currentPath=String(pathOf(currentItem)||"");
-      const query=String(searchQuery||"").toLocaleLowerCase();
+      const query=normalizeSearchText(searchQuery);
       const completeQueue=state.tracks.filter(track=>!query||
-        [track.title,track.album,track.albumArtist,pathOf(track),...(track.artists||[]),...(track.genres||[])]
-          .join(" ").toLocaleLowerCase().includes(query)
+        normalizeSearchText([track.title,track.album,track.albumArtist,pathOf(track),...(track.artists||[]),...(track.genres||[])].join(" "))
+          .includes(query)
       );
       const index=findPlaybackItemIndex(completeQueue,currentId,currentPath);
       if(index<0){
@@ -1631,11 +1632,11 @@ export function initLibraryUI(options = {}) {
   }
   function renderRecentTrackRows(){
     const recent=state.recentTrackRows;
-    const query=String(state.search||"").trim().toLocaleLowerCase();
+    const query=normalizeSearchText(String(state.search||"").trim());
     const visible=recent.filter(track=>!query||
-      [track.title,track.album,track.albumArtist,track.file?.path,track.path,
-        ...(Array.isArray(track.artists)?track.artists:[]),...(Array.isArray(track.genres)?track.genres:[])]
-        .join(" ").toLocaleLowerCase().includes(query));
+      normalizeSearchText([track.title,track.album,track.albumArtist,track.file?.path,track.path,
+        ...(Array.isArray(track.artists)?track.artists:[]),...(Array.isArray(track.genres)?track.genres:[])].join(" "))
+        .includes(query));
     root.innerHTML=searchBar("搜尋最近播放的歌曲")+
       sectionHead("RECENTLY PLAYED","最近播放",'<span class="library-muted">'+recent.length.toLocaleString()+' 筆紀錄 · 最新在前</span>')+
       (recent.length
@@ -1787,8 +1788,8 @@ export function initLibraryUI(options = {}) {
     return '<div class="album-track-library">'+header+groupMarkup+'</div>';
   }
   function renderTracks() {
-    const q=state.search.toLocaleLowerCase();
-    const rows=state.tracks.filter(t=>!q||[t.title,t.album,t.albumArtist,t.file?.path,...(t.artists||[]),...(t.genres||[])].join(" ").toLocaleLowerCase().includes(q));
+    const q=normalizeSearchText(state.search);
+    const rows=state.tracks.filter(t=>!q||normalizeSearchText([t.title,t.album,t.albumArtist,t.file?.path,...(t.artists||[]),...(t.genres||[])].join(" ")).includes(q));
     const pageCount=Math.max(1,Math.ceil(rows.length/TRACKS_PAGE_SIZE));
     state.trackPage=Math.max(0,Math.min(pageCount-1,Number(state.trackPage)||0));
     const page=state.trackPage,start=page*TRACKS_PAGE_SIZE;
@@ -1856,8 +1857,9 @@ export function initLibraryUI(options = {}) {
       album.tracks.push(track);
       if(rawName)album.albumNameVariants.add(rawName);
     }
+    const query=normalizeSearchText(state.search);
     const albums=[...map.values()].map(album=>({...album,artist:albumArtistDisplay(album.tracks),albumNameVariants:[...album.albumNameVariants]}))
-      .filter(a=>!state.search||[a.title,a.artist].join(" ").toLocaleLowerCase().includes(state.search.toLocaleLowerCase()))
+      .filter(a=>!query||normalizeSearchText([a.title,a.artist].join(" ")).includes(query))
       .sort((a,b)=>a.title.localeCompare(b.title,"zh-Hant"));
     const duplicateCandidates=new Map();
     for(const album of albums){
@@ -1995,7 +1997,8 @@ export function initLibraryUI(options = {}) {
   function renderArtists() {
     const map=new Map();
     for(const t of state.tracks){for(const artist of (t.artists?.length?t.artists:[t.albumArtist||"未知藝人"])){if(!map.has(artist))map.set(artist,[]);map.get(artist).push(t);}}
-    const artists=[...map.entries()].filter(([name])=>!state.search||name.toLocaleLowerCase().includes(state.search.toLocaleLowerCase())).sort((a,b)=>a[0].localeCompare(b[0],"zh-Hant"));
+    const query=normalizeSearchText(state.search);
+    const artists=[...map.entries()].filter(([name])=>!query||normalizeSearchText(name).includes(query)).sort((a,b)=>a[0].localeCompare(b[0],"zh-Hant"));
     state.items=artists;state.itemType="artist";
     root.innerHTML=searchBar("搜尋歌手")+sectionHead("ARTISTS","歌手",'<span class="library-muted">'+artists.length+' 位</span>')+
       '<div class="media-card-grid">'+artists.slice(0,300).map(([name,tracks],i)=>'<button class="artist-card" data-action="play-group" data-index="'+i+'"><span class="artist-avatar">'+esc(name.slice(0,1))+'</span><strong>'+esc(name)+'</strong><small>'+tracks.length+' 首</small></button>').join("")+'</div>';
@@ -2069,9 +2072,9 @@ export function initLibraryUI(options = {}) {
       });
     }
 
-    const query=state.search.toLocaleLowerCase();
+    const query=normalizeSearchText(state.search);
     const folders=[...foldersByPath.values()]
-      .filter(folder=>!query||[folder.name,folder.path].join(" ").toLocaleLowerCase().includes(query))
+      .filter(folder=>!query||normalizeSearchText([folder.name,folder.path].join(" ")).includes(query))
       .sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""),"zh-Hant"));
     state.items=folders;state.itemType="folder";
     const countLabel='<span class="library-muted">'+folders.length+' 個根目錄資料夾'+
@@ -2134,7 +2137,8 @@ export function initLibraryUI(options = {}) {
       '</small><em>'+(counts.has(show.id)?counts.get(show.id):Math.max(0,Number(show.episodeCount)||0))+' 集單集</em></span></button>').join("")+'</div>';
   }
   function renderShows() {
-    const shows=state.shows.filter(s=>!state.search||[s.title,s.author,s.description].join(" ").toLocaleLowerCase().includes(state.search.toLocaleLowerCase()));
+    const query=normalizeSearchText(state.search);
+    const shows=state.shows.filter(s=>!query||normalizeSearchText([s.title,s.author,s.description].join(" ")).includes(query));
     const showCountLabel=state.catalogKindsLoaded.shows?shows.length+" 個節目":
       "本機已載入 "+state.shows.length+" / "+Math.max(state.shows.length,Number(state.catalogCounts.shows)||0)+" 個節目";
     root.innerHTML=searchBar("搜尋節目名稱或作者")+sectionHead("PODCAST SHOWS","所有節目",'<span class="library-muted">'+showCountLabel+'</span>')+showCards(shows);
@@ -2400,7 +2404,8 @@ export function initLibraryUI(options = {}) {
     const queue=Array.isArray(state.queue)?state.queue:[];
     const queueTotal=queue.length;
     const itemType=state.currentItem?.itemType||"track";
-    const searchQuery=String($("#player-queue-search")?.value||"").trim().toLocaleLowerCase();
+    const searchValue=String($("#player-queue-search")?.value||"").trim();
+    const searchQuery=normalizeSearchText(searchValue);
     const sourceOrder=state.shuffleEnabled&&state.shuffleOrder.length===queueTotal?state.shuffleOrder:null;
     let order=sourceOrder;
     let total=queueTotal;
@@ -2424,8 +2429,8 @@ export function initLibraryUI(options = {}) {
             item.path,pathOf(raw),
             ...(Array.isArray(item.artists)?item.artists:[]),
             ...(Array.isArray(item.genres)?item.genres:[])
-          ].filter(Boolean).join(" ").toLocaleLowerCase();
-          return searchable.includes(searchQuery);
+          ].filter(Boolean).join(" ");
+          return normalizeSearchText(searchable).includes(searchQuery);
         });
       }
       total=order.length;
@@ -2452,7 +2457,7 @@ export function initLibraryUI(options = {}) {
     if(!queueTotal||!total){
       const emptyMessage=!queueTotal
         ?"從歌曲、專輯、歌手、資料夾、收藏歌單或 Podcast 節目開始播放，這裡就會顯示待播項目。"
-        :"沒有符合「"+String($("#player-queue-search")?.value||"").trim()+"」的項目。";
+        :"沒有符合「"+searchValue+"」的項目。";
       if(!queueVirtualState.emptyNode||queueVirtualState.emptyNode.parentNode!==list){
         const empty=document.createElement("div");
         empty.className="player-queue-empty";
