@@ -7,6 +7,7 @@ on:
     paths:
       - "android/**"
       - ".github/workflows/android-build.yml"
+      - ".github/scripts/check-android-local-network.mjs"
   pull_request:
     branches:
       - main
@@ -44,6 +45,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
+
+      - name: Validate Android Local OpenList network boundary
+        run: node .github/scripts/check-android-local-network.mjs
 
       - name: Build debug APK
         run: gradle -p android :app:assembleDebug --no-daemon
