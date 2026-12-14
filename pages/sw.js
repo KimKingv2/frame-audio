@@ -2,7 +2,7 @@
  * Cache the static application shell only. API, authentication, stream and
  * Range requests always go directly to the network.
  */
-const CACHE_NAME = "frame-audio-pwa-shell-v6";
+const CACHE_NAME = "frame-audio-pwa-shell-v7";
 
 const CORE_ASSETS = [
   "/",
@@ -14,8 +14,8 @@ const CORE_ASSETS = [
   "/assets/css/library.css?v=20261117-podcast-cover-simple1",
   "/assets/css/interaction.css?v=20261208-waveform1",
   "/assets/css/pwa.css?v=20261208-pwa1",
-  "/assets/js/app.js?v=20261214-tailscale-local1",
-  "/assets/js/local-openlist-session.js?v=20261214-local-openlist-secure-r1",
+  "/assets/js/app.js?v=20261214-local-openlist-clear-confirm-r1",
+  "/assets/js/local-openlist-session.js?v=20261214-local-openlist-clear-confirm-r1",
   "/assets/js/now-playing-marquee.js?v=20261208-dock-marquee2",
   "/assets/js/pwa.js?v=20261208-pwa1",
   "/assets/js/openlist-client.js?v=20261214-tailscale-local1",
