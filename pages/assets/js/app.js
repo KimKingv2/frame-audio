@@ -2,6 +2,7 @@ import { listOpenListDirectory, joinOpenListPath, formatBytes, probeOpenListAudi
 import { inspectAudioMetadata } from "./metadata-inspector.js?v=20261117-download-native1";
 import { runPodcastBatch, indexPodcastEpisode } from "./podcast-scanner.js?v=20261208-scan-time-limit-20000s";
 import { initLibraryUI } from "./library-ui.js?v=20261214-track-catalog-paint-r1";
+import { restoreLocalOpenListSession as restoreStoredLocalOpenListSession, saveLocalOpenListSession, clearLocalOpenListSession as clearStoredLocalOpenListSession } from "./local-openlist-session.js?v=20261214-local-openlist-secure-r1";
 
 const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape|dsf|dff)$/i;
 (() => {
@@ -21,7 +22,6 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
   const browseButton = $("#browse-root");
   const CONNECTION_PROVIDER_STORAGE_KEY = "frame-audio-active-openlist-provider";
   const LOCAL_OPENLIST_STORAGE_KEY = "frame-audio-local-openlist-profile-v1";
-  const LOCAL_OPENLIST_SESSION_STORAGE_KEY = "frame-audio-local-openlist-session-v1";
   const DEFAULT_LOCAL_OPENLIST_BASE_URL = "http://127.0.0.1:5244";
   const PROVIDER_LABELS = { vps: "VPS Alist", worker: "OpenList Worker", "mobile-device": "Mobile Device Alist", local: "區域網路 OpenList" };
   let serverProfiles = {
@@ -32,6 +32,7 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
   let localProfile = { baseUrl: DEFAULT_LOCAL_OPENLIST_BASE_URL, username: "" };
   let localSessionToken = "";
   let localSessionPersisted = false;
+  let localSessionStorageLabel = "";
   let activeProvider = "mobile-device";
   let activeConnection = { provider: "mobile-device", baseUrl: window.location.origin, token: "" };
   let activeBaseUrl = window.location.origin;
@@ -311,52 +312,63 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
       username: String(profile.username || "").trim()
     }));
   }
-  function restoreLocalOpenListSession() {
+  async function restoreLocalOpenListSession() {
     localSessionToken = "";
     localSessionPersisted = false;
+    localSessionStorageLabel = "";
+    const restored = await restoreStoredLocalOpenListSession(
+      localProfile.baseUrl || DEFAULT_LOCAL_OPENLIST_BASE_URL
+    );
+    if (!restored?.token || !restored?.baseUrl) {
+      updateLocalOpenListSessionUI();
+      return false;
+    }
     try {
-      const saved = JSON.parse(sessionStorage.getItem(LOCAL_OPENLIST_SESSION_STORAGE_KEY) || "null");
-      if (!saved?.token || !saved?.baseUrl) return false;
-      const savedBaseUrl = normalizeOpenListUrl(String(saved.baseUrl));
+      const savedBaseUrl = normalizeOpenListUrl(String(restored.baseUrl));
       const profileBaseUrl = normalizeOpenListUrl(localProfile.baseUrl || DEFAULT_LOCAL_OPENLIST_BASE_URL);
       if (savedBaseUrl !== profileBaseUrl) {
-        sessionStorage.removeItem(LOCAL_OPENLIST_SESSION_STORAGE_KEY);
+        await clearStoredLocalOpenListSession();
+        updateLocalOpenListSessionUI();
         return false;
       }
-      localSessionToken = String(saved.token);
-      localSessionPersisted = true;
+      localSessionToken = String(restored.token);
+      localSessionPersisted = restored.persisted === true;
+      localSessionStorageLabel = String(restored.storageLabel || "目前頁面記憶體");
       return true;
     } catch {
-      try { sessionStorage.removeItem(LOCAL_OPENLIST_SESSION_STORAGE_KEY); } catch {}
+      await clearStoredLocalOpenListSession();
+      updateLocalOpenListSessionUI();
       return false;
     }
   }
-  function persistLocalOpenListSession(token, baseUrl) {
-    localSessionPersisted = false;
-    try {
-      sessionStorage.setItem(LOCAL_OPENLIST_SESSION_STORAGE_KEY, JSON.stringify({
-        token: String(token || ""),
-        baseUrl: String(baseUrl || DEFAULT_LOCAL_OPENLIST_BASE_URL)
-      }));
-      localSessionPersisted = true;
-    } catch {}
-    return localSessionPersisted;
+  async function persistLocalOpenListSession(token, baseUrl) {
+    const saved = await saveLocalOpenListSession({
+      baseUrl: String(baseUrl || DEFAULT_LOCAL_OPENLIST_BASE_URL),
+      token: String(token || "")
+    });
+    localSessionPersisted = saved?.persisted === true;
+    localSessionStorageLabel = String(saved?.storageLabel || "目前頁面記憶體");
+    return saved;
   }
-  function clearLocalOpenListSession() {
-    try { sessionStorage.removeItem(LOCAL_OPENLIST_SESSION_STORAGE_KEY); } catch {}
+  async function clearLocalOpenListSession() {
     localSessionToken = "";
     localSessionPersisted = false;
+    localSessionStorageLabel = "";
+    await clearStoredLocalOpenListSession();
   }
   function updateLocalOpenListSessionUI() {
     const button = $("#logout-local-openlist");
     const status = $("#local-openlist-session-status");
     const loggedIn = Boolean(localSessionToken);
-    if (button) button.disabled = !loggedIn;
+    if (button) {
+      button.hidden = !loggedIn;
+      button.disabled = !loggedIn;
+    }
     if (status) {
       status.textContent = loggedIn
         ? (localSessionPersisted
-          ? "已登入 · 本分頁重新整理後會保留"
-          : "已登入 · 瀏覽器未允許暫存登入狀態")
+          ? "已登入 · " + (localSessionStorageLabel || "加密儲存") + " 保存"
+          : "已登入 · 僅目前頁面有效，未能加密保存")
         : "尚未登入";
       status.className = "hint" + (loggedIn ? " local-openlist-session-active" : "");
     }
@@ -418,7 +430,7 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
         "；OpenList Worker：" + (worker.configured ? "已就緒" : "未設定完整") +
         "；Mobile Device Alist：" + (mobileDevice.configured ? "已就緒" : "未設定完整") +
         "；區域網路 OpenList：" + (localSessionToken ? "本分頁已登入" : "地址及帳號已在本機保存") +
-        "。區域網路地址與帳號保存在此裝置；登入 Token 僅保存在目前分頁，密碼不保存。";
+        "。區域網路地址與帳號保存在此裝置；登入 Token 使用 AES-GCM 加密保存，密碼不保存。";
       status.className = "statusbox" + ((vps.configured || worker.configured || mobileDevice.configured) ? " ok" : "");
     }
     const active = $("#active-openlist-provider");
@@ -427,7 +439,7 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
 
   async function loadConnectionSettings() {
     localProfile = readLocalOpenListProfile();
-    restoreLocalOpenListSession();
+    await restoreLocalOpenListSession();
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 15000);
     let loadFailure = null;
@@ -477,12 +489,10 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
     return !loadFailure;
   }
 
-  function logoutLocalOpenList() {
-    if (!localSessionToken) {
-      updateLocalOpenListSessionUI();
-      return;
-    }
-    clearLocalOpenListSession();
+  async function logoutLocalOpenList() {
+    let clearError = null;
+    try { await clearLocalOpenListSession(); }
+    catch (error) { clearError = error; }
     if (activeProvider === "local") {
       connected = false;
       applyActiveOpenListProvider("local");
@@ -490,13 +500,17 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
       listBox.replaceChildren();
       $("#connection-label").textContent = "區域網路 OpenList 等待登入";
       $("#connection-dot").style.background = "#8b8294";
-      setResult("已登出區域網路 OpenList。網址與帳號仍保存在此裝置；下次使用時輸入密碼即可重新登入。");
+      setResult(clearError
+        ? "目前頁面已退出登入，但裝置加密憑證清理未能完整確認：" + (clearError.message || clearError)
+        : "已登出區域網路 OpenList。加密 Token 與金鑰已清除；網址與帳號仍保存在此裝置，下次使用時可手動重新登入。");
     }
     updateLocalOpenListSessionUI();
     const status = $("#provider-settings-status");
     if (status) {
-      status.textContent = "已登出區域網路 OpenList；本機保存的網址與帳號沒有刪除。";
-      status.className = "statusbox";
+      status.textContent = clearError
+        ? "已退出目前頁面登入，但憑證清理需要檢查：" + (clearError.message || clearError)
+        : "已登出區域網路 OpenList；本機加密 Token 與金鑰已刪除，網址及帳號保留。";
+      status.className = clearError ? "statusbox error" : "statusbox";
     }
   }
 
@@ -517,7 +531,7 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
         localProfile = { baseUrl: candidateBaseUrl, username };
         writeLocalOpenListProfile(localProfile);
         localSessionToken = token;
-        persistLocalOpenListSession(token, candidateBaseUrl);
+        await persistLocalOpenListSession(token, candidateBaseUrl);
         updateLocalOpenListSessionUI();
         $("#local-openlist-password").value = "";
         applyActiveOpenListProvider("local", true);
@@ -2087,7 +2101,7 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
     } catch (cause) {
       const errorMessage = String(cause?.message || cause);
       if (activeProvider === "local" && /登入已失效|HTTP\\s*(?:401|403)|API\\s*(?:401|403)/i.test(errorMessage)) {
-        clearLocalOpenListSession();
+        await clearLocalOpenListSession();
         applyActiveOpenListProvider("local");
       }
       $("#connection-label").textContent = name + " 尚未連線";
