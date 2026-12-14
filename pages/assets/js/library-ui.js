@@ -1,5 +1,5 @@
 import { getOpenListFileInfo } from "./openlist-client.js?v=20261117-download-native1";
-import { parseSynchronizedLyrics } from "./player-effects.js?v=20261111-sylt-ms1";
+import { parseSynchronizedLyrics, createAudioVolumeTransitionController } from "./player-effects.js?v=20261214-track-switch-pop-r1";
 import { readCatalogCache, openCatalogCache, clearCatalogStore, putCatalogBatch, writeCatalogMeta, readCachedArtwork, writeCachedArtwork, pruneArtworkCache } from "./catalog-cache.js?v=20261214-track-catalog-paint-r1";
 
 const PERIODS = [["week","近 7 日"],["month","近 30 日"],["year","近 365 日"],["all","全部時間"]];
@@ -12,6 +12,7 @@ const FAVORITES_PLAYLIST_ID = "favorites";
 export function initLibraryUI(options = {}) {
   const root = document.querySelector("#library-content");
   const audio = document.querySelector("#audio-player");
+  const audioTransitions = createAudioVolumeTransitionController(audio);
   const $ = selector => document.querySelector(selector);
   const defaultDocumentTitle = document.title || "FRAME Audio";
   let lastMediaPositionUpdate = 0;
@@ -2876,6 +2877,7 @@ export function initLibraryUI(options = {}) {
   }
   async function playItem(type,raw,queue=[raw],index=0,playOptions={}) {
     const selectionStartedAt=performance.now();
+    audioTransitions.cancel();
     activeAudioTimingCleanup?.();
     activeAudioTimingCleanup = null;
     const requestId=++state.playRequestId;
@@ -2963,6 +2965,9 @@ export function initLibraryUI(options = {}) {
 
       accountTime();persistSession(false);saveProgress(true);
       if(!audio.paused) {
+        appendPlaybackLog("手動切歌 · 正在平滑淡出目前音訊。");
+        await audioTransitions.fadeOut(45,isCurrentRequest);
+        if(!isCurrentRequest())return;
         const pauseDone = new Promise(resolve => audio.addEventListener("pause", resolve, { once: true }));
         audio.pause();
         await pauseDone;
@@ -3035,6 +3040,8 @@ export function initLibraryUI(options = {}) {
         appendPlaybackLog("呼叫 HTMLMediaElement.play()。");
         await audio.play();
         if(!isCurrentRequest())return;
+        await audioTransitions.fadeIn(65,isCurrentRequest);
+        if(!isCurrentRequest())return;
         appendPlaybackLog("HTMLMediaElement.play() Promise 已完成，等待瀏覽器觸發 playing 事件。","success");
         console.info("[FRAME Audio] Playback started", {
           fileInfoMs:fileInfoElapsedMs,
@@ -3047,7 +3054,9 @@ export function initLibraryUI(options = {}) {
       } catch(e) {
         activeAudioTimingCleanup?.();
         activeAudioTimingCleanup = null;
-        if(!isCurrentRequest()||isPlaybackInterruption(e))return;
+        if(!isCurrentRequest())return;
+        audioTransitions.restore();
+        if(isPlaybackInterruption(e))return;
         $("#player-toggle").textContent="▶";
         appendPlaybackLog("播放啟動失敗 · "+(e?.name||"Error")+" · "+(e?.message||e),"error");
         setPlaybackConnectionStatus(providerLabel+" 播放啟動失敗："+(e?.message||e),"error",requestId,10000);
@@ -3055,6 +3064,7 @@ export function initLibraryUI(options = {}) {
       }
     }catch(e){
       if(!isCurrentRequest())return;
+      audioTransitions.restore();
       activeAudioTimingCleanup?.();
       activeAudioTimingCleanup = null;
       appendPlaybackLog("播放準備失敗 · "+(e?.name||"Error")+" · "+(e?.message||e),"error");
@@ -3450,6 +3460,7 @@ export function initLibraryUI(options = {}) {
     appendPlaybackLog("使用者停止播放。");
     setPlaybackConnectionStatus("已停止播放。","idle",state.playRequestId,1400);
     clearNextPreload();
+    audioTransitions.restore();
     accountTime();persistSession(false);saveProgress(true);audio.pause();audio.removeAttribute("src");audio.removeAttribute("crossorigin");audio.load();
     state.currentItem=null;syncCurrentTrackHighlight();state.session=null;state.queue=[];state.queueIndex=-1;state.shuffleOrder=[];state.shufflePosition=-1;state.restorePositionMs=0;clearSavedPlaybackState();setDock(null);timeline();
   });
