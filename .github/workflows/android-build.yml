@@ -14,6 +14,7 @@ on:
     paths:
       - "android/**"
       - ".github/workflows/android-build.yml"
+      - ".github/scripts/check-android-local-network.mjs"
   workflow_dispatch:
 
 permissions:
