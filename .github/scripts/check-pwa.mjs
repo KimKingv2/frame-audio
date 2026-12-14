@@ -88,7 +88,7 @@ assert.ok(corePaths.includes("/assets/js/library-ui.js?v=20261214-queue-search-r
 assert.ok(corePaths.includes("/assets/js/player-effects.js?v=20261214-track-switch-pop-r1"), "Audio transition controller module is precached");
 assert.ok(player.includes('from "./player-effects.js?v=20261214-track-switch-pop-r1"'), "Player imports the versioned audio transition controller");
 assert.ok(indexHtml.includes('id="player-queue-search"'), "Playback queue has its own search field above the heading.");
-assert.ok(player.includes('$("#player-queue-search")') && player.includes('playerQueueSearch.addEventListener("input"'), "Playback queue search filters the queue without reusing the library search.");
+assert.ok(player.includes('$("#player-queue-search")') && player.includes('playerQueueSearch?.addEventListener("input"'), "Playback queue search filters the queue without reusing the library search.");
 assert.ok(player.includes('queueVirtualState.filterQuery!==searchQuery') && player.includes('entry.row.dataset.queueIndex=String(queueIndex)'), "Filtered virtual queue rows retain their real playback queue indexes.");
 assert.ok(client.includes("(a === 100 && b >= 64 && b <= 127)") && client.includes("function isLocalIpv4"), "Audio Web allows Tailscale IPv4 100.64.0.0/10 only as a local address space");
 assert.ok(client.includes("100.64.0.0/10"), "Audio Web explains its Tailscale HTTP allowlist");
