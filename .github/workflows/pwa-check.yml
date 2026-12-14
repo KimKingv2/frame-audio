@@ -51,5 +51,8 @@ jobs:
           node --check functions/api/catalog/manifest.js
           node --check .github/scripts/check-pwa.mjs
 
+      - name: Test manual audio switch transitions
+        run: node .github/scripts/test-audio-transition.mjs
+
       - name: Validate PWA manifest, icons and cache boundaries
         run: node .github/scripts/check-pwa.mjs
