@@ -1386,7 +1386,7 @@ header.top .topright > button#open-settings:active{
           <div class="field"><label for="local-openlist-base-url">區域網路 OpenList 地址</label><input id="local-openlist-base-url" type="url" value="http://127.0.0.1:5244" placeholder="http://127.0.0.1:5244" spellcheck="false" autocomplete="off"></div>
           <div class="field"><label for="local-openlist-username">OpenList 帳號</label><input id="local-openlist-username" type="text" placeholder="輸入 OpenList 使用者名稱" autocomplete="username" spellcheck="false"></div>
           <div class="field"><label for="local-openlist-password">OpenList 密碼</label><input id="local-openlist-password" type="password" placeholder="輸入 OpenList 密碼" autocomplete="current-password" spellcheck="false"></div>
-          <div class="hint">瀏覽器直接向區域網路 OpenList 的 /api/auth/login 登入。網址與帳號保存在此裝置的 localStorage；登入 Token 僅保存在目前分頁的 sessionStorage，重新整理可沿用，關閉分頁或手動登出會清除。密碼不會保存。</div><div class="actions local-openlist-actions"><button type="button" class="secondary" id="logout-local-openlist" disabled>登出區域網路</button><span class="hint" id="local-openlist-session-status">尚未登入</span></div><div class="hint"><a href="/lan-access-diagnostic.html" style="color:#c7b3e4">Firefox／區域網路連線診斷 →</a></div>
+          <div class="hint">瀏覽器直接向區域網路 OpenList 的 /api/auth/login 登入。Token 使用 AES-GCM 加密保存於本機 IndexedDB；Android 套殼優先使用 Android Keystore。重新開啟時會自動恢復登入；不保存帳號密碼。點擊退出登入會清除加密 Token 與金鑰，網址及帳號仍保留。</div><div class="actions local-openlist-actions"><button type="button" class="secondary" id="logout-local-openlist" hidden disabled>登出區域網路</button><span class="hint" id="local-openlist-session-status">尚未登入</span></div><div class="hint"><a href="/lan-access-diagnostic.html" style="color:#c7b3e4">Firefox／區域網路連線診斷 →</a></div>
         </section>
       </div>
       <div class="actions"><button type="button" class="primary" id="save-switch-openlist">保存設定並切換來源／區域網路登入</button><button type="button" class="secondary" id="test-connection">測試目前活動來源</button></div>
@@ -1394,7 +1394,7 @@ header.top .topright > button#open-settings:active{
     </section>
     <div class="field">
       <label>Cloudflare 私有儲存</label>
-      <div class="hint">Cloudflare Access 保護管理 API。VPS Alist、OpenList Worker、Mobile Device Alist 的網址及專用帳號 Secrets 由 Pages 提供；Pages Functions 在伺服器端自動取得及更新 JWT。區域網路 OpenList 使用帳號密碼直接登入，JWT 僅在目前頁面記憶體中保存。</div>
+      <div class="hint">Cloudflare Access 保護管理 API。VPS Alist、OpenList Worker、Mobile Device Alist 的網址及專用帳號 Secrets 由 Pages 提供；Pages Functions 在伺服器端自動取得及更新 JWT。區域網路 OpenList 使用帳號密碼登入，Token 會在本機以 Web Crypto／IndexedDB 或 Android Keystore 加密保存；密碼不保存。</div>
     </div>
     <div class="formgrid">
       <div class="field"><label for="music-root-path">Music 索引根目錄</label><input id="music-root-path" type="text" value="/中國移動雲盤/Kim King/03 Music" spellcheck="false"><div class="hint">Music 掃描只讀取此目錄及其子資料夾；可手動修改，或在下方瀏覽資料夾後選為 Music 根目錄。</div></div>
@@ -1443,7 +1443,7 @@ header.top .topright > button#open-settings:active{
   });
 })();
 </script>
-<script type="module" src="/assets/js/app.js?v=20261214-track-catalog-paint-r1"></script>
+<script type="module" src="/assets/js/app.js?v=20261214-local-openlist-secure-r1"></script>
 <script type="module" src="/assets/js/now-playing-marquee.js?v=20261208-dock-marquee2"></script>
 <script defer src="/assets/js/pwa.js?v=20261208-pwa1"></script>
 </body></html>

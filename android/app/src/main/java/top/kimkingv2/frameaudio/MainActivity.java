@@ -41,8 +41,21 @@ import android.widget.TextView;
 import android.widget.Toast;
 import android.net.http.SslError;
 
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.Collections;
+import java.util.Locale;
+
 public final class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 4107;
+    private static final String SECURE_BRIDGE_ORIGIN = "https://frame-audio.pages.dev";
+    private static final String SECURE_BRIDGE_NAME = "FrameAudioLocalOpenListSecure";
     private static final int COLOR_BACKGROUND = Color.rgb(21, 19, 29);
     private static final int COLOR_TEXT = Color.rgb(240, 237, 246);
     private static final int COLOR_MUTED = Color.rgb(163, 155, 173);
@@ -157,6 +170,7 @@ public final class MainActivity extends Activity {
         WebSettings settings = webView.getSettings();
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         webView.addJavascriptInterface(new AndroidMediaBridge(), "FrameAudioAndroid");
+        installSecureCredentialBridge(webView);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
@@ -276,6 +290,126 @@ public final class MainActivity extends Activity {
         webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) ->
                 startDownload(url, userAgent, contentDisposition, mimeType)
         );
+    }
+
+    /**
+     * Exposes encrypted Local OpenList credential storage only to the exact
+     * FRAME Audio HTTPS origin. The bridge is main-frame only; arbitrary pages
+     * and third-party frames cannot read or modify the stored token.
+     */
+    private void installSecureCredentialBridge(WebView target) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            return;
+        }
+        WebViewCompat.addWebMessageListener(
+                target,
+                SECURE_BRIDGE_NAME,
+                Collections.singleton(SECURE_BRIDGE_ORIGIN),
+                new WebViewCompat.WebMessageListener() {
+                    @Override
+                    public void onPostMessage(
+                            WebView view,
+                            WebMessageCompat message,
+                            Uri sourceOrigin,
+                            boolean isMainFrame,
+                            JavaScriptReplyProxy replyProxy) {
+                        if (!isMainFrame || sourceOrigin == null
+                                || !"https".equalsIgnoreCase(sourceOrigin.getScheme())
+                                || !SECURE_BRIDGE_ORIGIN.equalsIgnoreCase(
+                                        sourceOrigin.getScheme() + "://" + sourceOrigin.getHost())) {
+                            return;
+                        }
+                        JSONObject response = new JSONObject();
+                        try {
+                            JSONObject request = new JSONObject(message.getData());
+                            String requestId = request.optString("requestId", "");
+                            String action = request.optString("action", "");
+                            response.put("requestId", requestId);
+                            response.put("ok", true);
+                            switch (action) {
+                                case "load": {
+                                    JSONObject credentials = EncryptedLocalOpenListStore.read(MainActivity.this);
+                                    response.put("credentials", credentials == null ? JSONObject.NULL : credentials);
+                                    break;
+                                }
+                                case "save": {
+                                    String baseUrl = request.optString("baseUrl", "").trim();
+                                    String token = request.optString("token", "");
+                                    if (!isValidLocalOpenListBaseUrl(baseUrl)
+                                            || token.trim().isEmpty() || token.length() > 8192) {
+                                        throw new IllegalArgumentException("本地 OpenList 憑證格式不正確。");
+                                    }
+                                    EncryptedLocalOpenListStore.save(MainActivity.this, baseUrl, token);
+                                    JSONObject verified = EncryptedLocalOpenListStore.read(MainActivity.this);
+                                    if (verified == null
+                                            || !baseUrl.equals(verified.optString("baseUrl", ""))
+                                            || !token.equals(verified.optString("token", ""))) {
+                                        throw new IllegalStateException("Android Keystore 憑證保存驗證失敗。");
+                                    }
+                                    response.put("saved", true);
+                                    break;
+                                }
+                                case "clear": {
+                                    EncryptedLocalOpenListStore.clear(MainActivity.this);
+                                    response.put("cleared", true);
+                                    break;
+                                }
+                                default:
+                                    throw new IllegalArgumentException("不支援的安全儲存操作。");
+                            }
+                        } catch (Exception error) {
+                            try {
+                                response.put("ok", false);
+                                response.put("error", "Android 安全憑證儲存失敗。");
+                            } catch (JSONException ignored) {}
+                        }
+                        replyProxy.postMessage(response.toString());
+                    }
+                }
+        );
+    }
+
+    private boolean isValidLocalOpenListBaseUrl(String rawValue) {
+        Uri uri;
+        try {
+            uri = Uri.parse(rawValue);
+        } catch (Exception error) {
+            return false;
+        }
+        String scheme = uri.getScheme();
+        String host = uri.getHost();
+        if (scheme == null || host == null || host.isEmpty()
+                || (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))
+                || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null) {
+            return false;
+        }
+        return !"http".equalsIgnoreCase(scheme) || isAllowedLocalHttpHost(host);
+    }
+
+    private boolean isAllowedLocalHttpHost(String rawHost) {
+        if (rawHost == null || rawHost.isEmpty()) return false;
+        String host = rawHost.toLowerCase(Locale.ROOT);
+        if ("localhost".equals(host) || "127.0.0.1".equals(host)
+                || "::1".equals(host) || "0:0:0:0:0:0:0:1".equals(host)) return true;
+        String[] octets = host.split("\\.", -1);
+        if (octets.length != 4) return false;
+        int[] values = new int[4];
+        try {
+            for (int i = 0; i < 4; i++) {
+                if (octets[i].isEmpty() || octets[i].length() > 3) return false;
+                values[i] = Integer.parseInt(octets[i]);
+                if (values[i] < 0 || values[i] > 255) return false;
+            }
+        } catch (NumberFormatException error) {
+            return false;
+        }
+        int a = values[0];
+        int b = values[1];
+        return a == 10 || a == 127
+                || (a == 172 && b >= 16 && b <= 31)
+                || (a == 192 && b == 168)
+                || (a == 169 && b == 254)
+                || (a == 100 && b >= 64 && b <= 127);
     }
 
     private void suppressTouchHighlight(WebView view, String url) {

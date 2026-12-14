@@ -45,6 +45,7 @@ jobs:
           node --check pages/assets/js/catalog-cache.js
           node --check pages/assets/js/library-ui.js
           node --check pages/assets/js/app.js
+          node --check pages/assets/js/local-openlist-session.js
           node --check functions/api/catalog/manifest.js
           node --check .github/scripts/check-pwa.mjs
 

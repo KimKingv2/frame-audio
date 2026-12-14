@@ -16,6 +16,8 @@ const player = read("pages/assets/js/library-ui.js");
 const catalogCache = read("pages/assets/js/catalog-cache.js");
 const artworkManifest = read("functions/api/catalog/manifest.js");
 const app = read("pages/assets/js/app.js");
+const localSession = read("pages/assets/js/local-openlist-session.js");
+const androidCredentialStore = read("android/app/src/main/java/top/kimkingv2/frameaudio/EncryptedLocalOpenListStore.java");
 const androidMain = read("android/app/src/main/java/top/kimkingv2/frameaudio/MainActivity.java");
 const androidGradle = read("android/app/build.gradle.kts");
 
@@ -76,7 +78,15 @@ const mediaExclusion = worker.indexOf('if (request.destination === "audio" || re
 const staticDispatch = worker.indexOf("if (isCacheableStaticAsset(url))", fetchHandler);
 assert.ok(fetchHandler >= 0 && apiExclusion >= 0 && rangeExclusion >= 0 && mediaExclusion >= 0 && staticDispatch >= 0, "API, Range, audio/video and static-resource guards are required.");
 assert.ok(apiExclusion < staticDispatch && rangeExclusion < staticDispatch && mediaExclusion < staticDispatch, "Network-only guards must run before static caching.");
-assert.match(worker, /frame-audio-pwa-shell-v4/);
+assert.match(worker, /frame-audio-pwa-shell-v5/);
+assert.ok(corePaths.includes("/assets/js/local-openlist-session.js?v=20261214-local-openlist-secure-r1"), "Secure Local OpenList session module is precached");
+assert.ok(localSession.includes('window.crypto.subtle.generateKey(') && localSession.includes('{ name: "AES-GCM", length: 256 }') && localSession.includes('    false,\n    ["encrypt", "decrypt"]'), "Web credentials use a non-exportable AES-GCM key");
+assert.ok(localSession.includes('indexedDB.open(SESSION_DB, 1)'), "Web credentials are persisted in IndexedDB");
+assert.ok(localSession.includes('Android Keystore') && localSession.includes('FrameAudioLocalOpenListSecure'), "Android credentials use the native secure bridge");
+assert.ok(app.includes("await restoreLocalOpenListSession();") && app.includes("await persistLocalOpenListSession(token, candidateBaseUrl);"), "Audio restores and persists local credentials asynchronously");
+assert.ok(app.includes("await clearLocalOpenListSession();"), "Audio logout and auth-expiry paths clear persistent credentials");
+assert.ok(androidMain.includes("WebViewFeature.WEB_MESSAGE_LISTENER") && androidMain.includes('https://frame-audio.pages.dev') && androidMain.includes("EncryptedLocalOpenListStore"), "Android credential bridge is restricted to the exact Audio origin");
+assert.ok(androidCredentialStore.includes('"AndroidKeyStore"') && androidCredentialStore.includes('"AES/GCM/NoPadding"'), "Android credentials use AES-GCM backed by Android Keystore");
 
 // Audio playback remains direct HTMLAudio streaming. Preserve the existing
 // next-track preload while keeping original audio bytes out of app-owned stores.
@@ -130,8 +140,8 @@ assert.ok(player.includes("function updateCatalogLoadingMessage(kind)"), "All-tr
 assert.match(androidMain, /webView\.clearCache\(true\)/);
 assert.match(androidMain, /settings\.setCacheMode\(WebSettings\.LOAD_NO_CACHE\)/);
 assert.match(androidMain, /settings\.setDomStorageEnabled\(true\)/);
-assert.match(androidGradle, /versionCode = 3/);
-assert.ok(androidGradle.includes('versionName = "0.1.2"'));
+assert.match(androidGradle, /versionCode = 4/);
+assert.ok(androidGradle.includes('versionName = "0.1.3"'));
 
-console.log("PWA and original-media protection validation passed.");
+console.log("PWA, original-media protection and encrypted Local OpenList session validation passed.");
 console.log("Manifest, app shell, API/Range/audio exclusions, direct streaming, next-track preload, artwork-only Android IndexedDB cache and Android no-cache settings are valid.");
