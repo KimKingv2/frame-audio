@@ -82,7 +82,10 @@ assert.ok(apiExclusion < staticDispatch && rangeExclusion < staticDispatch && me
 assert.match(worker, /frame-audio-pwa-shell-v8/);
 assert.ok(corePaths.includes("/assets/js/local-openlist-session.js?v=20261214-local-openlist-clear-confirm-r1"), "Secure Local OpenList session module is precached");
 assert.ok(corePaths.includes("/assets/js/openlist-client.js?v=20261214-tailscale-local1"), "OpenList client with the Tailscale local-network allowlist is precached");
-assert.ok(corePaths.includes("/assets/js/app.js?v=20261214-local-openlist-clear-confirm-r1"), "Audio app bundle loads the current OpenList client version");
+assert.ok(corePaths.includes("/assets/js/app.js?v=20261214-track-switch-pop-r1"), "Audio app bundle includes the current track-switch player module");
+assert.ok(corePaths.includes("/assets/js/library-ui.js?v=20261214-track-switch-pop-r1"), "Updated player module is precached");
+assert.ok(corePaths.includes("/assets/js/player-effects.js?v=20261214-track-switch-pop-r1"), "Audio transition controller module is precached");
+assert.ok(player.includes('from "./player-effects.js?v=20261214-track-switch-pop-r1"'), "Player imports the versioned audio transition controller");
 assert.ok(client.includes("(a === 100 && b >= 64 && b <= 127)") && client.includes("function isLocalIpv4"), "Audio Web allows Tailscale IPv4 100.64.0.0/10 only as a local address space");
 assert.ok(client.includes("100.64.0.0/10"), "Audio Web explains its Tailscale HTTP allowlist");
 assert.ok(localSession.includes('window.crypto.subtle.generateKey(') && localSession.includes('{ name: "AES-GCM", length: 256 }') && localSession.includes('    false,\n    ["encrypt", "decrypt"]'), "Web credentials use a non-exportable AES-GCM key");
