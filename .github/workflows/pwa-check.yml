@@ -11,6 +11,15 @@ on:
       - "android/**"
       - ".github/scripts/check-pwa.mjs"
       - ".github/workflows/pwa-check.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "pages/**"
+      - "functions/api/catalog/**"
+      - "android/**"
+      - ".github/scripts/check-pwa.mjs"
+      - ".github/workflows/pwa-check.yml"
   workflow_dispatch:
 
 permissions:

@@ -133,7 +133,7 @@ export async function readCatalogCache(storeNames = DATA_STORES, options = {}) {
   const reads = selected.map(name => {
     const store = transaction.objectStore(name);
     return typeof options.onBatch === "function"
-      ? readStoreInBatches(store, batch => options.onBatch(name, batch))
+      ? readStoreInBatches(store, (batch, info) => options.onBatch(name, batch, info))
       : requestValue(store.getAll());
   });
   const metaRead = requestValue(transaction.objectStore("meta").get("catalog"));

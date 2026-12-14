@@ -76,7 +76,7 @@ const mediaExclusion = worker.indexOf('if (request.destination === "audio" || re
 const staticDispatch = worker.indexOf("if (isCacheableStaticAsset(url))", fetchHandler);
 assert.ok(fetchHandler >= 0 && apiExclusion >= 0 && rangeExclusion >= 0 && mediaExclusion >= 0 && staticDispatch >= 0, "API, Range, audio/video and static-resource guards are required.");
 assert.ok(apiExclusion < staticDispatch && rangeExclusion < staticDispatch && mediaExclusion < staticDispatch, "Network-only guards must run before static caching.");
-assert.match(worker, /frame-audio-pwa-shell-v3/);
+assert.match(worker, /frame-audio-pwa-shell-v4/);
 
 // Audio playback remains direct HTMLAudio streaming. Preserve the existing
 // next-track preload while keeping original audio bytes out of app-owned stores.
@@ -114,6 +114,16 @@ assert.ok(player.includes("writeCachedArtwork(hash,blob)"));
 assert.ok(player.includes("getArtworkBlob(artworkHash)"));
 assert.ok(player.includes('cache:nativeShell?"no-store":"force-cache"'));
 assert.ok(player.includes("for(const url of coverObjectUrls)URL.revokeObjectURL(url)"));
+assert.ok(catalogCache.includes("readStoreInBatches(store, (batch, info) => options.onBatch(name, batch, info))"), "IndexedDB cache restore forwards per-batch progress metadata to the catalogue loader.");
+assert.ok(player.includes("function shouldDeferTrackCatalogPaint(kind)") && player.includes('return kind==="tracks"&&state.view==="tracks";'), "The all-tracks view waits for a complete sortable catalogue before its first paint.");
+const ensureCatalogStart=player.indexOf("async function ensureCatalogKind(kind,options={})");
+const ensureCatalogEnd=player.indexOf("async function syncCatalogInBackground()",ensureCatalogStart);
+assert.ok(ensureCatalogStart>=0&&ensureCatalogEnd>ensureCatalogStart,"The catalogue loader source is present.");
+const ensureCatalogSource=player.slice(ensureCatalogStart,ensureCatalogEnd);
+assert.ok(ensureCatalogSource.includes("if(catalogKindsForView(state.view).includes(kind)&&!deferTrackPaint())render();"), "Partial cache/D1 pages do not repaint the all-tracks view.");
+assert.ok(ensureCatalogSource.includes("catalogKindRenderSuppressed.add(kind)") && ensureCatalogSource.includes("!catalogKindRenderSuppressed.has(kind)"), "Concurrent view and background refresh callers cannot double-render a completed catalogue.");
+assert.ok(player.includes('ensureCatalogKind(kind,{renderOnComplete:false})'), "The view-level catalogue promise performs the single final render.");
+assert.ok(player.includes("function updateCatalogLoadingMessage(kind)"), "All-tracks cache and D1 progress remains visible while the complete catalogue is prepared.");
 
 // Android disables only WebView HTTP caching; durable catalogue/user state
 // remains available through DOM Storage and IndexedDB.
