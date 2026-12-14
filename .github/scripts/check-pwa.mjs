@@ -140,8 +140,8 @@ assert.ok(player.includes("function updateCatalogLoadingMessage(kind)"), "All-tr
 assert.match(androidMain, /webView\.clearCache\(true\)/);
 assert.match(androidMain, /settings\.setCacheMode\(WebSettings\.LOAD_NO_CACHE\)/);
 assert.match(androidMain, /settings\.setDomStorageEnabled\(true\)/);
-assert.match(androidGradle, /versionCode = 4/);
-assert.ok(androidGradle.includes('versionName = "0.1.3"'));
+assert.match(androidGradle, /versionCode = 5/);
+assert.ok(androidGradle.includes('versionName = "0.1.4"'));
 
 console.log("PWA, original-media protection and encrypted Local OpenList session validation passed.");
 console.log("Manifest, app shell, API/Range/audio exclusions, direct streaming, next-track preload, artwork-only Android IndexedDB cache and Android no-cache settings are valid.");
