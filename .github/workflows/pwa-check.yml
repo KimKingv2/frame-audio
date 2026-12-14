@@ -10,6 +10,7 @@ on:
       - "functions/api/catalog/**"
       - "android/**"
       - ".github/scripts/check-pwa.mjs"
+      - ".github/scripts/test-openlist-network-policy.mjs"
       - ".github/workflows/pwa-check.yml"
   pull_request:
     branches:
@@ -46,6 +47,7 @@ jobs:
           node --check pages/assets/js/library-ui.js
           node --check pages/assets/js/app.js
           node --check pages/assets/js/local-openlist-session.js
+          node --check .github/scripts/test-openlist-network-policy.mjs
           node --check functions/api/catalog/manifest.js
           node --check .github/scripts/check-pwa.mjs
 
