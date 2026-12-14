@@ -2,7 +2,7 @@
  * Cache the static application shell only. API, authentication, stream and
  * Range requests always go directly to the network.
  */
-const CACHE_NAME = "frame-audio-pwa-shell-v8";
+const CACHE_NAME = "frame-audio-pwa-shell-v9";
 
 const CORE_ASSETS = [
   "/",
@@ -12,9 +12,9 @@ const CORE_ASSETS = [
   "/assets/icons/icon-512.png",
   "/assets/css/metadata.css",
   "/assets/css/library.css?v=20261117-podcast-cover-simple1",
-  "/assets/css/interaction.css?v=20261208-waveform1",
+  "/assets/css/interaction.css?v=20261214-queue-search-r1",
   "/assets/css/pwa.css?v=20261208-pwa1",
-  "/assets/js/app.js?v=20261214-track-switch-pop-r1",
+  "/assets/js/app.js?v=20261214-queue-search-r1",
   "/assets/js/local-openlist-session.js?v=20261214-local-openlist-clear-confirm-r1",
   "/assets/js/now-playing-marquee.js?v=20261208-dock-marquee2",
   "/assets/js/pwa.js?v=20261208-pwa1",
@@ -22,7 +22,7 @@ const CORE_ASSETS = [
   "/assets/js/metadata-inspector.js?v=20261117-download-native1",
   "/assets/js/metadata-inspector.js?v=20261116-provider-module-singleton7",
   "/assets/js/podcast-scanner.js?v=20261208-scan-time-limit-20000s",
-  "/assets/js/library-ui.js?v=20261214-track-switch-pop-r1",
+  "/assets/js/library-ui.js?v=20261214-queue-search-r1",
   "/assets/js/player-effects.js?v=20261214-track-switch-pop-r1",
   "/assets/js/catalog-cache.js?v=20261214-track-catalog-paint-r1"
 ];
