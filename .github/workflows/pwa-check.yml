@@ -48,6 +48,7 @@ jobs:
           node --check pages/assets/js/search-normalization.js
           node --check pages/assets/js/app.js
           node --check pages/assets/js/local-openlist-session.js
+          node --check pages/assets/js/openlist-client.js
           node --check .github/scripts/test-openlist-network-policy.mjs
           node --check functions/api/catalog/manifest.js
           node --check .github/scripts/check-pwa.mjs
