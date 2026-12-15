@@ -1,3 +1,4 @@
+import { requestNativeOpenListApi } from "./local-openlist-session.js?v=20261215-android-native-openlist-api-r1";
 const DEFAULT_TIMEOUT_MS = 180000;
 const DIRECTORY_LIST_TIMEOUT_MS = 45000;
 const DIRECTORY_LIST_MAX_ATTEMPTS = 4;
@@ -20,7 +21,13 @@ export async function loginOpenList({ baseUrl, username, password, timeoutMs = 2
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), Math.max(1000, Math.min(60000, Number(timeoutMs) || 20000)));
   try {
-    const response = await fetch(target, {
+    const nativeResponse = await nativeOpenListResponse({
+      baseUrl: normalizedBase,
+      operation: "login",
+      payload: { username: user, password: secret },
+      timeoutMs
+    });
+    const response = nativeResponse || await fetch(target, {
       method: "POST",
       mode: "cors",
       credentials: "omit",
@@ -40,7 +47,7 @@ export async function loginOpenList({ baseUrl, username, password, timeoutMs = 2
     return String(payload.data.token);
   } catch (cause) {
     if (cause?.name === "AbortError") throw new Error("區域網路 OpenList 登入逾時。");
-    if (cause instanceof Error && /登入失敗|回應不是有效 JSON|登入逾時/.test(cause.message)) throw cause;
+    if (cause instanceof Error && /登入失敗|回應不是有效 JSON|登入逾時|Android 原生 Local OpenList/.test(cause.message)) throw cause;
     throw new Error("無法連接區域網路 OpenList 登入 API。請檢查網址、CORS、本機網路權限與 HTTPS／VPN 設定。" +
       (cause?.message ? " 詳情：" + String(cause.message).slice(0, 140) : ""));
   } finally {
@@ -101,6 +108,18 @@ function bufferedJsonResponse(response, bodyText) {
   };
 }
 
+async function nativeOpenListResponse({ baseUrl, operation, payload, token = "", timeoutMs }) {
+  const nativeResult = await requestNativeOpenListApi({
+    baseUrl, operation, payload, token, timeoutMs
+  });
+  if (!nativeResult) return null;
+  return bufferedJsonResponse({
+    ok: nativeResult.ok,
+    status: nativeResult.status,
+    headers: { get: () => null }
+  }, nativeResult.bodyText);
+}
+
 async function directRequest(config, endpoint, payload, timeoutMs) {
   const baseUrl = normalizeOpenListUrl(config.baseUrl);
   if (!config.token) throw new Error("區域網路 OpenList 尚未登入，請輸入帳號與密碼。");
@@ -108,7 +127,14 @@ async function directRequest(config, endpoint, payload, timeoutMs) {
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const target = new URL("api/fs/" + endpoint, baseUrl + "/").href;
-    const response = await fetch(target, {
+    const nativeResponse = await nativeOpenListResponse({
+      baseUrl,
+      operation: endpoint,
+      payload,
+      token: config.token,
+      timeoutMs
+    });
+    const response = nativeResponse || await fetch(target, {
       method: "POST", mode: "cors", credentials: "omit", redirect: "error",
       headers: { Authorization: config.token, "Content-Type": "application/json" },
       body: JSON.stringify(payload), signal: controller.signal,
