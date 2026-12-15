@@ -1,4 +1,4 @@
-import { getOpenListFileInfo } from "./openlist-client.js?v=20261214-tailscale-local1";
+import { getOpenListFileInfo } from "./openlist-client.js?v=20261215-android-native-openlist-api-r1";
 import { parseSynchronizedLyrics, createAudioVolumeTransitionController } from "./player-effects.js?v=20261214-track-switch-pop-r1";
 import { readCatalogCache, openCatalogCache, clearCatalogStore, putCatalogBatch, writeCatalogMeta, readCachedArtwork, writeCachedArtwork, pruneArtworkCache } from "./catalog-cache.js?v=20261214-track-catalog-paint-r1";
 import { normalizeSearchText } from "./search-normalization.js?v=20261214-bilingual-search-r1";

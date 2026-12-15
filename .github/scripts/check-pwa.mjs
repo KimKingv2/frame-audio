@@ -81,12 +81,12 @@ const mediaExclusion = worker.indexOf('if (request.destination === "audio" || re
 const staticDispatch = worker.indexOf("if (isCacheableStaticAsset(url))", fetchHandler);
 assert.ok(fetchHandler >= 0 && apiExclusion >= 0 && rangeExclusion >= 0 && mediaExclusion >= 0 && staticDispatch >= 0, "API, Range, audio/video and static-resource guards are required.");
 assert.ok(apiExclusion < staticDispatch && rangeExclusion < staticDispatch && mediaExclusion < staticDispatch, "Network-only guards must run before static caching.");
-assert.match(worker, /frame-audio-pwa-shell-v11/);
-assert.ok(corePaths.includes("/assets/js/local-openlist-session.js?v=20261214-local-openlist-clear-confirm-r1"), "Secure Local OpenList session module is precached");
-assert.ok(corePaths.includes("/assets/js/openlist-client.js?v=20261214-tailscale-local1"), "OpenList client with the Tailscale local-network allowlist is precached");
-assert.ok(app.includes('from "./openlist-client.js?v=20261214-tailscale-local1"') && player.includes('from "./openlist-client.js?v=20261214-tailscale-local1"'), "App and player share one configured OpenList client module instance");
-assert.ok(corePaths.includes("/assets/js/app.js?v=20261215-openlist-module-singleton-r1"), "Updated Audio app entry bundle is precached");
-assert.ok(corePaths.includes("/assets/js/library-ui.js?v=20261215-openlist-module-singleton-r1"), "Updated player module is precached");
+assert.match(worker, /frame-audio-pwa-shell-v12/);
+assert.ok(corePaths.includes("/assets/js/local-openlist-session.js?v=20261215-android-native-openlist-api-r1"), "Secure Local OpenList session module is precached");
+assert.ok(corePaths.includes("/assets/js/openlist-client.js?v=20261215-android-native-openlist-api-r1"), "OpenList client with the Tailscale local-network allowlist is precached");
+assert.ok(app.includes('from "./openlist-client.js?v=20261215-android-native-openlist-api-r1"') && player.includes('from "./openlist-client.js?v=20261215-android-native-openlist-api-r1"'), "App and player share one configured OpenList client module instance");
+assert.ok(corePaths.includes("/assets/js/app.js?v=20261215-android-native-openlist-api-r1"), "Updated Audio app entry bundle is precached");
+assert.ok(corePaths.includes("/assets/js/library-ui.js?v=20261215-android-native-openlist-api-r1"), "Updated player module is precached");
 assert.ok(corePaths.includes("/assets/js/search-normalization.js?v=20261214-bilingual-search-r1"), "OpenCC-based search normalizer is precached");
 assert.ok(player.includes('from "./search-normalization.js?v=20261214-bilingual-search-r1"'), "Player imports the versioned search normalizer");
 assert.ok(searchNormalization.includes("TSCharacters.txt") && searchNormalization.includes("TSPhrases.txt"), "Search normalization includes attributed OpenCC character and phrase dictionaries");
@@ -107,6 +107,10 @@ assert.ok(app.includes('localSessionStorageLabel === "Android Keystore"') && app
 assert.ok(app.includes("if (clearError) {") && app.includes("尚未完成登出"), "Audio keeps the logout state visible when secure deletion cannot be confirmed");
 assert.ok(localSession.includes("requireNativeClear = false") && localSession.includes("尚不能確認原生憑證已清除"), "Audio native credential clearing reports missing or failed Keystore bridge confirmation");
 assert.ok(androidMain.includes("WebViewFeature.WEB_MESSAGE_LISTENER") && androidMain.includes('https://frame-audio.pages.dev') && androidMain.includes("EncryptedLocalOpenListStore"), "Android credential bridge is restricted to the exact Audio origin");
+assert.ok(localSession.includes("export async function requestNativeOpenListApi") && localSession.includes('nativeRequest("api"'), "Android Local OpenList API calls use the secure native message bridge");
+assert.ok(client.includes("requestNativeOpenListApi") && client.includes('operation: "login"') && client.includes('operation: endpoint'), "Android login/list/get use the native transport while web retains fetch fallback");
+assert.ok(androidMain.includes('if ("api".equals(action))') && androidMain.includes("HttpURLConnection") && androidMain.includes('route = "api/auth/login";') && androidMain.includes('route = "api/fs/" + operation;'), "Android native bridge maps only the fixed Local OpenList API endpoints");
+assert.ok(androidMain.includes("setInstanceFollowRedirects(false)") && androidMain.includes("maxResponseBytes = 4 * 1024 * 1024"), "Native API transport prevents redirects and caps response bodies");
 assert.ok(androidCredentialStore.includes('"AndroidKeyStore"') && androidCredentialStore.includes('"AES/GCM/NoPadding"'), "Android credentials use AES-GCM backed by Android Keystore");
 
 // Manual track switches fade the current media element down and restore its
@@ -170,8 +174,8 @@ assert.ok(player.includes("function updateCatalogLoadingMessage(kind)"), "All-tr
 assert.match(androidMain, /webView\.clearCache\(true\)/);
 assert.match(androidMain, /settings\.setCacheMode\(WebSettings\.LOAD_NO_CACHE\)/);
 assert.match(androidMain, /settings\.setDomStorageEnabled\(true\)/);
-assert.match(androidGradle, /versionCode = 5/);
-assert.ok(androidGradle.includes('versionName = "0.1.4"'));
+assert.match(androidGradle, /versionCode = 6/);
+assert.ok(androidGradle.includes('versionName = "0.1.5"'));
 
 console.log("PWA, original-media protection and encrypted Local OpenList session validation passed.");
 console.log("Manifest, app shell, API/Range/audio exclusions, direct streaming, next-track preload, artwork-only Android IndexedDB cache and Android no-cache settings are valid.");

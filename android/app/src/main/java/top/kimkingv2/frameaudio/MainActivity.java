@@ -37,6 +37,12 @@ import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 import java.lang.ref.WeakReference;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import android.widget.Button;
 import android.widget.FrameLayout;
@@ -58,11 +64,15 @@ import java.util.Collections;
 import java.util.Locale;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Arrays;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
     private static final int FILE_CHOOSER_REQUEST = 4107;
     private static final String SECURE_BRIDGE_ORIGIN = "https://frame-audio.pages.dev";
     private static final String SECURE_BRIDGE_NAME = "FrameAudioLocalOpenListSecure";
+    private static final ExecutorService LOCAL_OPENLIST_EXECUTOR = Executors.newFixedThreadPool(2);
     private static final int COLOR_BACKGROUND = Color.rgb(21, 19, 29);
     private static final int COLOR_TEXT = Color.rgb(240, 237, 246);
     private static final int COLOR_MUTED = Color.rgb(163, 155, 173);
@@ -317,9 +327,9 @@ public final class MainActivity extends Activity {
     }
 
     /**
-     * Exposes encrypted Local OpenList credential storage only to the exact
-     * FRAME Audio HTTPS origin. The bridge is main-frame only; arbitrary pages
-     * and third-party frames cannot read or modify the stored token.
+     * Exposes encrypted Local OpenList credential storage and a narrowly scoped
+     * native API client only to the exact FRAME Audio HTTPS origin. The bridge
+     * is main-frame only; arbitrary pages and third-party frames are rejected.
      */
     private void installSecureCredentialBridge(WebView target) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
@@ -343,11 +353,43 @@ public final class MainActivity extends Activity {
                                         sourceOrigin.getScheme() + "://" + sourceOrigin.getHost())) {
                             return;
                         }
+
+                        final JSONObject request;
+                        try {
+                            request = new JSONObject(message.getData());
+                        } catch (Exception error) {
+                            return;
+                        }
+                        final String requestId = request.optString("requestId", "");
+                        final String action = request.optString("action", "");
+
+                        if ("api".equals(action)) {
+                            LOCAL_OPENLIST_EXECUTOR.execute(() -> {
+                                JSONObject response = new JSONObject();
+                                try {
+                                    JSONObject apiResponse = performNativeLocalOpenListRequest(request);
+                                    response.put("requestId", requestId);
+                                    response.put("ok", true);
+                                    response.put("status", apiResponse.optInt("status", 0));
+                                    response.put("bodyText", apiResponse.optString("bodyText", ""));
+                                } catch (Exception error) {
+                                    try {
+                                        response.put("requestId", requestId);
+                                        response.put("ok", false);
+                                        response.put("error", describeNativeOpenListError(error));
+                                    } catch (JSONException ignored) {}
+                                }
+                                try {
+                                    replyProxy.postMessage(response.toString());
+                                } catch (RuntimeException ignored) {
+                                    // The originating WebView may have navigated away.
+                                }
+                            });
+                            return;
+                        }
+
                         JSONObject response = new JSONObject();
                         try {
-                            JSONObject request = new JSONObject(message.getData());
-                            String requestId = request.optString("requestId", "");
-                            String action = request.optString("action", "");
                             response.put("requestId", requestId);
                             response.put("ok", true);
                             switch (action) {
@@ -387,10 +429,141 @@ public final class MainActivity extends Activity {
                                 response.put("error", "Android 安全憑證儲存失敗。");
                             } catch (JSONException ignored) {}
                         }
-                        replyProxy.postMessage(response.toString());
+                        try {
+                            replyProxy.postMessage(response.toString());
+                        } catch (RuntimeException ignored) {
+                            // The originating WebView may have navigated away.
+                        }
                     }
                 }
         );
+    }
+
+    /**
+     * Performs only the three Local OpenList API operations needed by Audio.
+     * URL, HTTP method and API path are selected natively, never supplied by JS.
+     * HTTP is allowed only for the existing local/LAN/Tailscale host allowlist.
+     */
+    private JSONObject performNativeLocalOpenListRequest(JSONObject request) throws Exception {
+        String baseUrl = request.optString("baseUrl", "").trim();
+        if (!isValidLocalOpenListBaseUrl(baseUrl)) {
+            throw new IllegalArgumentException("Local OpenList 網址不符合本機／HTTPS 連線規則。");
+        }
+
+        String operation = request.optString("operation", "");
+        JSONObject input = request.optJSONObject("payload");
+        if (input == null) input = new JSONObject();
+
+        final String route;
+        final JSONObject body = new JSONObject();
+        String token = "";
+
+        if ("login".equals(operation)) {
+            route = "api/auth/login";
+            String username = input.optString("username", "").trim();
+            String password = input.optString("password", "");
+            if (username.isEmpty() || username.length() > 256
+                    || password.isEmpty() || password.length() > 4096) {
+                throw new IllegalArgumentException("OpenList 帳號或密碼格式不正確。");
+            }
+            body.put("username", username);
+            body.put("password", password);
+        } else if ("list".equals(operation) || "get".equals(operation)) {
+            route = "api/fs/" + operation;
+            token = request.optString("token", "");
+            if (token.trim().isEmpty() || token.length() > 8192) {
+                throw new IllegalArgumentException("Local OpenList 尚未登入或 Token 格式不正確。");
+            }
+            String path = input.optString("path", "/");
+            if (!path.startsWith("/") || path.length() > 4096 || path.indexOf('\0') >= 0) {
+                throw new IllegalArgumentException("OpenList 目錄／檔案路徑格式不正確。");
+            }
+            body.put("path", path);
+            body.put("password", "");
+            if ("list".equals(operation)) {
+                int page = input.optInt("page", 1);
+                int perPage = input.optInt("per_page", 100);
+                if (page < 1 || page > 10000000 || perPage < 1 || perPage > 500) {
+                    throw new IllegalArgumentException("OpenList 目錄分頁參數超出允許範圍。");
+                }
+                body.put("page", page);
+                body.put("per_page", perPage);
+                body.put("refresh", false);
+            }
+        } else {
+            throw new IllegalArgumentException("不支援的 Local OpenList API 操作。");
+        }
+
+        int timeoutMs = request.optInt("timeoutMs", 45000);
+        timeoutMs = Math.max(1000, Math.min(180000, timeoutMs));
+        URL base = new URL(baseUrl.endsWith("/") ? baseUrl : baseUrl + "/");
+        URL target = new URL(base, route);
+        HttpURLConnection connection = (HttpURLConnection) target.openConnection();
+        try {
+            connection.setRequestMethod("POST");
+            connection.setDoOutput(true);
+            connection.setUseCaches(false);
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(timeoutMs);
+            connection.setReadTimeout(timeoutMs);
+            connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            connection.setRequestProperty("Cache-Control", "no-store");
+            if (!token.isEmpty()) {
+                connection.setRequestProperty("Authorization", token);
+            }
+
+            byte[] requestBytes = body.toString().getBytes(StandardCharsets.UTF_8);
+            if (requestBytes.length > 16384) {
+                Arrays.fill(requestBytes, (byte) 0);
+                throw new IllegalArgumentException("Local OpenList API 請求內容超過大小限制。");
+            }
+            connection.setFixedLengthStreamingMode(requestBytes.length);
+            try (OutputStream output = connection.getOutputStream()) {
+                output.write(requestBytes);
+                output.flush();
+            } finally {
+                Arrays.fill(requestBytes, (byte) 0);
+            }
+
+            int status = connection.getResponseCode();
+            InputStream responseStream = status >= 400
+                    ? connection.getErrorStream()
+                    : connection.getInputStream();
+            String bodyText = readNativeOpenListResponse(responseStream);
+            JSONObject response = new JSONObject();
+            response.put("status", status);
+            response.put("bodyText", bodyText);
+            return response;
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private String readNativeOpenListResponse(InputStream input) throws Exception {
+        if (input == null) return "";
+        final int maxResponseBytes = 4 * 1024 * 1024;
+        try (InputStream stream = input; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int total = 0;
+            int count;
+            while ((count = stream.read(buffer)) != -1) {
+                total += count;
+                if (total > maxResponseBytes) {
+                    throw new IOException("OpenList API 回應超過 4 MiB 限制。");
+                }
+                output.write(buffer, 0, count);
+            }
+            return new String(output.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private String describeNativeOpenListError(Exception error) {
+        String type = error == null ? "Exception" : error.getClass().getSimpleName();
+        String detail = error == null ? "" : String.valueOf(error.getMessage() == null ? "" : error.getMessage()).trim();
+        detail = detail.replace('\n', ' ').replace('\r', ' ');
+        if (detail.length() > 180) detail = detail.substring(0, 180);
+        return "Android 原生 OpenList API 請求失敗（" + type + "）" + (detail.isEmpty() ? "。" : "：" + detail);
     }
 
     private boolean isValidLocalOpenListBaseUrl(String rawValue) {

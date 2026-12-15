@@ -11,6 +11,7 @@
 - 關閉 Android WebView 的預設焦點裝飾，並只在 FRAME Audio 網站頁面停用觸控藍色高亮與觸控後的非鍵盤焦點外框；鍵盤導覽的 `:focus-visible` 提示保留。
 - Android 返回鍵改由網站 UI 層級處理：先關閉對話框、手機導覽抽屜與播放佇列，再收起正在播放詳情、返回專輯／節目／資料夾／歌單上一層；其他主區域返回 Music。位於 Music 最上層時將 App 收到桌面，不呼叫 `finish()`，讓 WebView 與背景播放服務繼續存活。Cloudflare Access 等外部登入頁仍保留一般網頁歷史返回。網頁影片全螢幕可用返回鍵退出。
 - 支援網頁檔案選擇器與 HTTPS 下載，下載交由 Android Download Manager 處理。
+- Local OpenList 的登入、目錄列表與檔案資訊 API 在 Android 套殼中由原生受限網路橋接執行，使用 `HttpURLConnection` 連接使用者設定的 Base URL，避開 WebView 的跨來源 CORS／HTTPS 到 HTTP fetch 限制。橋接只接受固定的 `api/auth/login`、`api/fs/list`、`api/fs/get` 三種 POST，不接受 JavaScript 傳入任意 URL／路徑；仍只允許 loopback、RFC1918、link-local、Tailscale IPv4 的 HTTP，HTTPS 則使用系統 TLS 驗證。Bridge 限定 `https://frame-audio.pages.dev` 主頁框架，登入後 Token 仍由 Android Keystore AES-GCM 加密保存。此橋接只處理 JSON API，不代理音訊 bytes；HTML5 Audio 仍直接播放來源 `raw_url`，保留原有 302／Range／預載策略。Web／PWA／Firefox 不受此原生傳輸修改影響。
 - WebView 只允許 HTTPS 公網流量；為 Local OpenList 明確允許 loopback、RFC1918 私有 LAN、link-local 與 Tailscale IPv4（100.64.0.0/10）的 HTTP。Android Network Security Config 在平台層開放 cleartext 後，由 MainActivity 同時攔截一般 WebView 與 Service Worker 請求，並限制 Download Manager：非本地 HTTP 一律 403／拒絕，其他來源必須 HTTPS。檔案 URL 讀取與忽略 TLS 憑證錯誤仍禁止；相機、麥克風等網頁權限預設拒絕。
 - Android 原生 `MediaPlaybackService` 使用 Foreground Service 與 `MediaSession`，將 Web 播放器的歌曲／節目名稱、歌手／作者、專輯與封面同步到系統媒體控制；提供播放／暫停、上一首、下一首及進度定位，供鎖屏、通知欄與系統媒體控制使用。音訊本身仍由 WebView 的 HTML5 Audio 播放，不另行下載或複製音訊。 從最近使用的 App 清單移除整個 App 工作階段時，會停止原生媒體服務、釋放 MediaSession 並移除通知；單純按 Home 退到背景不會觸發此清理，仍可繼續播放。
 
