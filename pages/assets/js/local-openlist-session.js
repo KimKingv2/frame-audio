@@ -184,17 +184,18 @@ function installBridgeHandler(bridge) {
   };
 }
 
-function nativeRequest(action, payload = {}) {
+function nativeRequest(action, payload = {}, timeoutMs = 5000) {
   if (!isAndroidShell()) return Promise.resolve(null);
   const bridge = getNativeBridge();
   if (!bridge) return Promise.resolve(null);
   installBridgeHandler(bridge);
   const requestId = "audio-local-openlist-" + Date.now() + "-" + (++requestSequence);
+  const waitMs = Math.max(1000, Math.min(190000, Number(timeoutMs) || 5000));
   return new Promise(resolve => {
     const timer = window.setTimeout(() => {
       pendingRequests.delete(requestId);
       resolve(null);
-    }, 5000);
+    }, waitMs);
     pendingRequests.set(requestId, { resolve, timer });
     try {
       bridge.postMessage(JSON.stringify({ requestId, action, ...payload }));
@@ -204,6 +205,42 @@ function nativeRequest(action, payload = {}) {
       resolve(null);
     }
   });
+}
+
+export async function requestNativeOpenListApi({
+  baseUrl, operation, payload = {}, token = "", timeoutMs = 45000
+} = {}) {
+  if (!isAndroidShell()) return null;
+  if (!getNativeBridge()) {
+    throw new Error("Android 原生 Local OpenList 安全橋接不可用，請更新 Android 套殼。");
+  }
+  const normalizedBase = normalizeStoredBaseUrl(baseUrl);
+  if (!normalizedBase || !["login", "list", "get"].includes(String(operation || ""))) {
+    throw new Error("Android 原生 Local OpenList 請求參數不正確。");
+  }
+  const boundedTimeout = Math.max(1000, Math.min(180000, Number(timeoutMs) || 45000));
+  const response = await nativeRequest("api", {
+    baseUrl: normalizedBase,
+    operation: String(operation),
+    payload,
+    token: String(token || ""),
+    timeoutMs: boundedTimeout
+  }, boundedTimeout + 10000);
+  if (!response) {
+    throw new Error("Android 原生 Local OpenList API 請求逾時或未收到回覆。");
+  }
+  if (response.ok !== true) {
+    throw new Error(String(response.error || "Android 原生 Local OpenList API 請求失敗。").slice(0, 240));
+  }
+  const status = Number(response.status);
+  if (!Number.isInteger(status) || status < 100 || status > 599) {
+    throw new Error("Android 原生 Local OpenList API 回傳狀態無效。");
+  }
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    bodyText: String(response.bodyText || "")
+  };
 }
 
 export async function restoreLocalOpenListSession(expectedBaseUrl = "") {
