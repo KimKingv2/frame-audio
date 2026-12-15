@@ -20,7 +20,14 @@ assert.ok(main.includes('100 && b >= 64 && b <= 127'), "Tailscale 100.64.0.0/10 
 assert.ok(main.includes('a == 10') && main.includes('(a == 172 && b >= 16 && b <= 31)') && main.includes('(a == 192 && b == 168)') && main.includes('(a == 169 && b == 254)'), "RFC1918 and link-local ranges are allowlisted");
 assert.ok(main.includes('isAllowedLocalHttpHost(uri.getHost()))) {') && main.includes('DownloadManager.Request request = new DownloadManager.Request(uri);'), "Download Manager rejects non-local cleartext URLs");
 assert.ok(readme.includes("非本地 HTTP 一律 403／拒絕"), "Android README documents the restricted cleartext policy");
-assert.match(gradle, /versionCode = 5/);
-assert.ok(gradle.includes('versionName = "0.1.4"'));
+assert.ok(main.includes('case "api"') && main.includes("performNativeLocalOpenListRequest(request)"), "The secure bridge exposes a dedicated native API action");
+assert.ok(main.includes("newFixedThreadPool(2)") && main.includes("HttpURLConnection"), "Local OpenList HTTP requests run off the UI thread in the native client");
+assert.ok(main.includes('"api/auth/login"') && main.includes('"api/fs/" + operation'), "Native client maps only login/list/get to fixed OpenList API routes");
+assert.ok(main.includes("setInstanceFollowRedirects(false)") && main.includes("setConnectTimeout(timeoutMs)") && main.includes("setReadTimeout(timeoutMs)"), "Native requests have bounded timeouts and do not forward credentials across redirects");
+assert.ok(main.includes("maxResponseBytes = 4 * 1024 * 1024") && main.includes("isValidLocalOpenListBaseUrl(baseUrl)"), "Native API response size and base URL are constrained");
+assert.ok(main.includes('Collections.singleton(SECURE_BRIDGE_ORIGIN)') && main.includes("if (!isMainFrame"), "Native API bridge remains restricted to the exact HTTPS main-frame origin");
+assert.ok(readme.includes("原生受限網路橋接") && readme.includes("不代理音訊 bytes"), "Android README documents native API transport without media proxying");
+assert.match(gradle, /versionCode = 6/);
+assert.ok(gradle.includes('versionName = "0.1.5"'));
 
 console.log("FRAME Audio Android Local OpenList cleartext boundary checks passed.");
