@@ -2093,7 +2093,7 @@ const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape
     $("#connection-label").textContent = "正在連接 " + name;
     $("#connection-dot").style.background = "#b78b75";
     setResult(activeProvider === "local"
-      ? (activeConnection.token ? "正在由手機瀏覽器直接連接區域網路 OpenList……" : "區域網路 OpenList 尚未登入。請輸入帳號密碼並保存切換。")
+      ? (activeConnection.token ? "正在連接區域網路 OpenList……" : "區域網路 OpenList 尚未登入。請輸入帳號密碼並保存切換。")
       : "正在透過 Cloudflare Pages Functions 連接目前活動來源 " + name + "……");
     try {
       if (activeProvider === "local" && !activeConnection.token) throw new Error("區域網路 OpenList 尚未登入，請先輸入帳號密碼。");
