@@ -23,6 +23,7 @@ const client = read("pages/assets/js/openlist-client.js");
 const androidCredentialStore = read("android/app/src/main/java/top/kimkingv2/frameaudio/EncryptedLocalOpenListStore.java");
 const androidMain = read("android/app/src/main/java/top/kimkingv2/frameaudio/MainActivity.java");
 const androidGradle = read("android/app/build.gradle.kts");
+const launcherForeground = read("android/app/src/main/res/drawable/ic_launcher_foreground.xml");
 
 assert.match(html, /<link rel="manifest" href="\/manifest\.webmanifest">/);
 assert.match(html, /apple-mobile-web-app-capable/);
@@ -174,8 +175,9 @@ assert.ok(player.includes("function updateCatalogLoadingMessage(kind)"), "All-tr
 assert.match(androidMain, /webView\.clearCache\(true\)/);
 assert.match(androidMain, /settings\.setCacheMode\(WebSettings\.LOAD_NO_CACHE\)/);
 assert.match(androidMain, /settings\.setDomStorageEnabled\(true\)/);
-assert.match(androidGradle, /versionCode = 6/);
-assert.ok(androidGradle.includes('versionName = "0.1.5"'));
+assert.ok(launcherForeground.includes('android:pivotX="54"') && launcherForeground.includes('android:pivotY="54"') && launcherForeground.includes('android:scaleX="0.72"') && launcherForeground.includes('android:scaleY="0.72"'), "Adaptive launcher foreground keeps balanced black margins on all four sides");
+assert.match(androidGradle, /versionCode = 7/);
+assert.ok(androidGradle.includes('versionName = "0.1.6"'));
 
 console.log("PWA, original-media protection and encrypted Local OpenList session validation passed.");
 console.log("Manifest, app shell, API/Range/audio exclusions, direct streaming, next-track preload, artwork-only Android IndexedDB cache and Android no-cache settings are valid.");
