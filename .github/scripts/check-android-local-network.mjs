@@ -22,7 +22,7 @@ assert.ok(main.includes('isAllowedLocalHttpHost(uri.getHost()))) {') && main.inc
 assert.ok(readme.includes("非本地 HTTP 一律 403／拒絕"), "Android README documents the restricted cleartext policy");
 assert.ok(main.includes('case "api"') && main.includes("performNativeLocalOpenListRequest(request)"), "The secure bridge exposes a dedicated native API action");
 assert.ok(main.includes("newFixedThreadPool(2)") && main.includes("HttpURLConnection"), "Local OpenList HTTP requests run off the UI thread in the native client");
-assert.ok(main.includes('"api/auth/login"') && main.includes('"api/fs/" + operation'), "Native client maps only login/list/get to fixed OpenList API routes");
+assert.ok(main.includes('route = "api/auth/login";') && main.includes('route = "api/fs/" + operation;'), "Native client maps only login/list/get to fixed OpenList API routes");
 assert.ok(main.includes("setInstanceFollowRedirects(false)") && main.includes("setConnectTimeout(timeoutMs)") && main.includes("setReadTimeout(timeoutMs)"), "Native requests have bounded timeouts and do not forward credentials across redirects");
 assert.ok(main.includes("maxResponseBytes = 4 * 1024 * 1024") && main.includes("isValidLocalOpenListBaseUrl(baseUrl)"), "Native API response size and base URL are constrained");
 assert.ok(main.includes('Collections.singleton(SECURE_BRIDGE_ORIGIN)') && main.includes("if (!isMainFrame"), "Native API bridge remains restricted to the exact HTTPS main-frame origin");
