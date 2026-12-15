@@ -81,11 +81,12 @@ const mediaExclusion = worker.indexOf('if (request.destination === "audio" || re
 const staticDispatch = worker.indexOf("if (isCacheableStaticAsset(url))", fetchHandler);
 assert.ok(fetchHandler >= 0 && apiExclusion >= 0 && rangeExclusion >= 0 && mediaExclusion >= 0 && staticDispatch >= 0, "API, Range, audio/video and static-resource guards are required.");
 assert.ok(apiExclusion < staticDispatch && rangeExclusion < staticDispatch && mediaExclusion < staticDispatch, "Network-only guards must run before static caching.");
-assert.match(worker, /frame-audio-pwa-shell-v10/);
+assert.match(worker, /frame-audio-pwa-shell-v11/);
 assert.ok(corePaths.includes("/assets/js/local-openlist-session.js?v=20261214-local-openlist-clear-confirm-r1"), "Secure Local OpenList session module is precached");
 assert.ok(corePaths.includes("/assets/js/openlist-client.js?v=20261214-tailscale-local1"), "OpenList client with the Tailscale local-network allowlist is precached");
-assert.ok(corePaths.includes("/assets/js/app.js?v=20261214-bilingual-search-r1"), "Audio app bundle includes the bilingual-search player module");
-assert.ok(corePaths.includes("/assets/js/library-ui.js?v=20261214-bilingual-search-r1"), "Updated player module is precached");
+assert.ok(app.includes('from "./openlist-client.js?v=20261214-tailscale-local1"') && player.includes('from "./openlist-client.js?v=20261214-tailscale-local1"'), "App and player share one configured OpenList client module instance");
+assert.ok(corePaths.includes("/assets/js/app.js?v=20261215-openlist-module-singleton-r1"), "Updated Audio app entry bundle is precached");
+assert.ok(corePaths.includes("/assets/js/library-ui.js?v=20261215-openlist-module-singleton-r1"), "Updated player module is precached");
 assert.ok(corePaths.includes("/assets/js/search-normalization.js?v=20261214-bilingual-search-r1"), "OpenCC-based search normalizer is precached");
 assert.ok(player.includes('from "./search-normalization.js?v=20261214-bilingual-search-r1"'), "Player imports the versioned search normalizer");
 assert.ok(searchNormalization.includes("TSCharacters.txt") && searchNormalization.includes("TSPhrases.txt"), "Search normalization includes attributed OpenCC character and phrase dictionaries");
