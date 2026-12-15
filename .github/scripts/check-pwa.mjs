@@ -109,7 +109,7 @@ assert.ok(localSession.includes("requireNativeClear = false") && localSession.in
 assert.ok(androidMain.includes("WebViewFeature.WEB_MESSAGE_LISTENER") && androidMain.includes('https://frame-audio.pages.dev') && androidMain.includes("EncryptedLocalOpenListStore"), "Android credential bridge is restricted to the exact Audio origin");
 assert.ok(localSession.includes("export async function requestNativeOpenListApi") && localSession.includes('nativeRequest("api"'), "Android Local OpenList API calls use the secure native message bridge");
 assert.ok(client.includes("requestNativeOpenListApi") && client.includes('operation: "login"') && client.includes('operation: endpoint'), "Android login/list/get use the native transport while web retains fetch fallback");
-assert.ok(androidMain.includes('case "api"') && androidMain.includes("HttpURLConnection") && androidMain.includes('route = "api/auth/login";') && androidMain.includes('route = "api/fs/" + operation;'), "Android native bridge maps only the fixed Local OpenList API endpoints");
+assert.ok(androidMain.includes('if ("api".equals(action))') && androidMain.includes("HttpURLConnection") && androidMain.includes('route = "api/auth/login";') && androidMain.includes('route = "api/fs/" + operation;'), "Android native bridge maps only the fixed Local OpenList API endpoints");
 assert.ok(androidMain.includes("setInstanceFollowRedirects(false)") && androidMain.includes("maxResponseBytes = 4 * 1024 * 1024"), "Native API transport prevents redirects and caps response bodies");
 assert.ok(androidCredentialStore.includes('"AndroidKeyStore"') && androidCredentialStore.includes('"AES/GCM/NoPadding"'), "Android credentials use AES-GCM backed by Android Keystore");
 
