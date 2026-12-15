@@ -6,6 +6,7 @@ const networkConfig = fs.readFileSync("android/app/src/main/res/xml/network_secu
 const main = fs.readFileSync("android/app/src/main/java/top/kimkingv2/frameaudio/MainActivity.java", "utf8");
 const gradle = fs.readFileSync("android/app/build.gradle.kts", "utf8");
 const readme = fs.readFileSync("android/README.md", "utf8");
+const launcherForeground = fs.readFileSync("android/app/src/main/res/drawable/ic_launcher_foreground.xml", "utf8");
 
 assert.ok(manifest.includes('android:networkSecurityConfig="@xml/network_security_config"'), "Android manifest references the explicit Network Security Config");
 assert.ok(manifest.includes('android:usesCleartextTraffic="true"'), "Platform cleartext is enabled only together with the native request guard");
@@ -27,7 +28,8 @@ assert.ok(main.includes("setInstanceFollowRedirects(false)") && main.includes("s
 assert.ok(main.includes("maxResponseBytes = 4 * 1024 * 1024") && main.includes("isValidLocalOpenListBaseUrl(baseUrl)"), "Native API response size and base URL are constrained");
 assert.ok(main.includes('Collections.singleton(SECURE_BRIDGE_ORIGIN)') && main.includes("if (!isMainFrame"), "Native API bridge remains restricted to the exact HTTPS main-frame origin");
 assert.ok(readme.includes("原生受限網路橋接") && readme.includes("不代理音訊 bytes"), "Android README documents native API transport without media proxying");
-assert.match(gradle, /versionCode = 6/);
-assert.ok(gradle.includes('versionName = "0.1.5"'));
+assert.ok(launcherForeground.includes('android:pivotX="54"') && launcherForeground.includes('android:pivotY="54"') && launcherForeground.includes('android:scaleX="0.72"') && launcherForeground.includes('android:scaleY="0.72"'), "Launcher foreground is uniformly scaled to leave centered black margins on all four sides");
+assert.match(gradle, /versionCode = 7/);
+assert.ok(gradle.includes('versionName = "0.1.6"'));
 
 console.log("FRAME Audio Android Local OpenList cleartext boundary checks passed.");
