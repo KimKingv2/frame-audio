@@ -82,12 +82,18 @@ const mediaExclusion = worker.indexOf('if (request.destination === "audio" || re
 const staticDispatch = worker.indexOf("if (isCacheableStaticAsset(url))", fetchHandler);
 assert.ok(fetchHandler >= 0 && apiExclusion >= 0 && rangeExclusion >= 0 && mediaExclusion >= 0 && staticDispatch >= 0, "API, Range, audio/video and static-resource guards are required.");
 assert.ok(apiExclusion < staticDispatch && rangeExclusion < staticDispatch && mediaExclusion < staticDispatch, "Network-only guards must run before static caching.");
-assert.match(worker, /frame-audio-pwa-shell-v13/);
+assert.match(worker, /frame-audio-pwa-shell-v14/);
 assert.ok(corePaths.includes("/assets/js/local-openlist-session.js?v=20261215-android-native-openlist-api-r1"), "Secure Local OpenList session module is precached");
 assert.ok(corePaths.includes("/assets/js/openlist-client.js?v=20261215-android-native-openlist-api-r1"), "OpenList client with the Tailscale local-network allowlist is precached");
 assert.ok(app.includes('from "./openlist-client.js?v=20261215-android-native-openlist-api-r1"') && player.includes('from "./openlist-client.js?v=20261215-android-native-openlist-api-r1"'), "App and player share one configured OpenList client module instance");
-assert.ok(corePaths.includes("/assets/js/app.js?v=20261215-playback-status-sync-r1"), "Updated Audio app entry bundle is precached");
-assert.ok(corePaths.includes("/assets/js/library-ui.js?v=20261215-playback-status-sync-r1"), "Updated player module is precached");
+assert.ok(corePaths.includes("/assets/js/app.js?v=20261215-track-cache-warmup-r1"), "Updated Audio app entry bundle is precached");
+assert.ok(corePaths.includes("/assets/js/library-ui.js?v=20261215-track-cache-warmup-r1"), "Updated player module is precached");
+assert.ok(player.includes("function scheduleTrackCatalogWarmup()") &&
+  player.includes('ensureCatalogKind("tracks",{renderOnComplete:false})') &&
+  player.includes('window.requestIdleCallback(start,{timeout:1200})'),
+  "The all-tracks IndexedDB cache and D1 sync are warmed quietly after the home view starts.");
+assert.ok(player.includes('void showView("music").finally(scheduleTrackCatalogWarmup);'),
+  "All-tracks warm-up is scheduled automatically after initial Music home bootstrap.");
 assert.ok(corePaths.includes("/assets/js/search-normalization.js?v=20261214-bilingual-search-r1"), "OpenCC-based search normalizer is precached");
 assert.ok(player.includes('from "./search-normalization.js?v=20261214-bilingual-search-r1"'), "Player imports the versioned search normalizer");
 assert.ok(searchNormalization.includes("TSCharacters.txt") && searchNormalization.includes("TSPhrases.txt"), "Search normalization includes attributed OpenCC character and phrase dictionaries");
