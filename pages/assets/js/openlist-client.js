@@ -104,7 +104,8 @@ function bufferedJsonResponse(response, bodyText) {
     ok: response.ok,
     status: response.status,
     headers: response.headers,
-    json: async () => JSON.parse(bodyText)
+    json: async () => JSON.parse(bodyText),
+    text: async () => bodyText
   };
 }
 
