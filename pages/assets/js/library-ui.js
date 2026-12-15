@@ -192,6 +192,7 @@ export function initLibraryUI(options = {}) {
     const listeners = [];
     let timeoutId = 0;
     let cleaned = false;
+    let playbackConfirmed = false;
     const cleanup = () => {
       if (cleaned) return;
       cleaned = true;
@@ -208,19 +209,34 @@ export function initLibraryUI(options = {}) {
         " · readyState="+media.readyState+" ("+mediaReadyStateName(media.readyState)+")"+
         " · networkState="+media.networkState+" ("+mediaNetworkStateName(media.networkState)+")";
     };
+    const confirmStarted = source => {
+      if (playbackConfirmed) return true;
+      if (cleaned) return false;
+      playbackConfirmed = true;
+      const elapsed = Math.round(performance.now() - startedAt);
+      if (source === "play-promise") {
+        appendPlaybackLog(
+          "播放啟動狀態校正 · play() Promise 已成功完成，音訊元素未暫停且已有可播放資料 · readyState="+
+          media.readyState+" · networkState="+media.networkState+" · "+elapsed+" ms",
+          "success"
+        );
+      }
+      console.info("[FRAME Audio] Audio startup pipeline", {
+        ...context,
+        ...timings,
+        confirmationSource: source,
+        totalToPlayingMs: timings.playingMs ?? null,
+        totalToConfirmationMs: elapsed
+      });
+      setPlaybackConnectionStatus("已開始播放 · "+(context.providerLabel||"OpenList"),"success",context.requestId,2200);
+      cleanup();
+      return true;
+    };
     const mark = (eventName, key) => {
       const handler = () => {
         if (timings[key] === undefined) timings[key] = Math.round(performance.now() - startedAt);
         appendPlaybackLog(eventDetail(eventName),eventName==="playing"?"success":"info");
-        if (eventName === "playing") {
-          console.info("[FRAME Audio] Audio startup pipeline", {
-            ...context,
-            ...timings,
-            totalToPlayingMs: timings.playingMs
-          });
-          setPlaybackConnectionStatus("已開始播放 · "+(context.providerLabel||"OpenList"),"success",context.requestId,2200);
-          cleanup();
-        }
+        if (eventName === "playing") confirmStarted("playing-event");
       };
       media.addEventListener(eventName, handler);
       listeners.push([eventName, handler]);
@@ -264,9 +280,9 @@ export function initLibraryUI(options = {}) {
       setPlaybackConnectionStatus("尚未開始播放，請查看頁面最底部的連線日誌。","warning",context.requestId,10000);
       cleanup();
     },60000);
+    cleanup.confirmStartedByPlayPromise = () => confirmStarted("play-promise");
     return cleanup;
   }
-
   function clearNextPreload() {
     state.preloadGeneration += 1;
     const entry = state.preloadEntry;
@@ -3048,7 +3064,7 @@ export function initLibraryUI(options = {}) {
       $("#player-type").textContent=(type==="episode"?"PODCAST":"MUSIC")+" · "+providerLabel.toUpperCase();
 
       const mediaLoadStartedAt=performance.now();
-      activeAudioTimingCleanup = attachAudioStartupTiming(audio, mediaLoadStartedAt, {
+      const startupTiming = attachAudioStartupTiming(audio, mediaLoadStartedAt, {
         requestId,
         provider: config.provider || "vps",
         providerLabel,
@@ -3057,6 +3073,7 @@ export function initLibraryUI(options = {}) {
         fileInfoMs: fileInfoElapsedMs,
         podcastProgressMs: type === "episode" ? progressLookupMs : null
       });
+      activeAudioTimingCleanup = startupTiming;
       const warmedAudio=cachedEntry?.audio||null;
       if(cachedEntry&&state.preloadEntry===cachedEntry){
         state.preloadEntry=null;
@@ -3085,7 +3102,19 @@ export function initLibraryUI(options = {}) {
         if(!isCurrentRequest())return;
         await audioTransitions.fadeIn(65,isCurrentRequest);
         if(!isCurrentRequest())return;
-        appendPlaybackLog("HTMLMediaElement.play() Promise 已完成，等待瀏覽器觸發 playing 事件。","success");
+        // Some browser/WebView builds can resolve play() and begin audible playback
+        // without delivering the expected "playing" event to this startup watcher.
+        // A fulfilled play() promise plus current media data and an unpaused element
+        // is a second, state-based confirmation; do not infer playback from canplay alone.
+        if (!audio.paused && audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+          startupTiming.confirmStartedByPlayPromise();
+        }
+        appendPlaybackLog(
+          "HTMLMediaElement.play() Promise 已完成 · paused="+audio.paused+
+          " · readyState="+audio.readyState+" ("+mediaReadyStateName(audio.readyState)+")"+
+          " · networkState="+audio.networkState+" ("+mediaNetworkStateName(audio.networkState)+")",
+          "success"
+        );
         console.info("[FRAME Audio] Playback started", {
           fileInfoMs:fileInfoElapsedMs,
           podcastProgressMs:type==="episode"?progressLookupMs:null,

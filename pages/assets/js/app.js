@@ -1,7 +1,7 @@
 import { listOpenListDirectory, joinOpenListPath, formatBytes, probeOpenListAudioRange, getOpenListFileInfo, configureOpenListConnection, normalizeOpenListUrl, loginOpenList } from "./openlist-client.js?v=20261215-android-native-openlist-api-r1";
 import { inspectAudioMetadata } from "./metadata-inspector.js?v=20261117-download-native1";
 import { runPodcastBatch, indexPodcastEpisode } from "./podcast-scanner.js?v=20261208-scan-time-limit-20000s";
-import { initLibraryUI } from "./library-ui.js?v=20261215-android-native-openlist-api-r1";
+import { initLibraryUI } from "./library-ui.js?v=20261215-playback-status-sync-r1";
 import { restoreLocalOpenListSession as restoreStoredLocalOpenListSession, saveLocalOpenListSession, clearLocalOpenListSession as clearStoredLocalOpenListSession } from "./local-openlist-session.js?v=20261215-android-native-openlist-api-r1";
 
 const AUDIO_FILE_PATTERN = /\.(?:flac|mp3|m4a|mp4|aac|wav|aiff?|ogg|opus|wma|ape|dsf|dff)$/i;
