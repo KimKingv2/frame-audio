@@ -1163,6 +1163,34 @@ export function initLibraryUI(options = {}) {
     catalogKindPromises.set(kind,promise);
     return promise;
   }
+  let trackCatalogWarmupScheduled=false;
+  function scheduleTrackCatalogWarmup() {
+    if(trackCatalogWarmupScheduled||state.catalogKindsLoaded.tracks||catalogKindPromises.has("tracks"))return;
+    trackCatalogWarmupScheduled=true;
+    const start=()=>{
+      trackCatalogWarmupScheduled=false;
+      if(state.catalogKindsLoaded.tracks||catalogKindPromises.has("tracks"))return;
+      const startedAt=performance.now();
+      // Reuse the normal cache-first loader without making the Music home view
+      // wait or repaint. It restores all cached track rows into memory, then
+      // quietly catches D1 up while the user is browsing the home screen.
+      void ensureCatalogKind("tracks",{renderOnComplete:false}).then(()=>{
+        console.info("[FRAME Audio] Background all-tracks warm-up ready",{
+          count:state.tracks.length,
+          total:Math.max(0,Number(state.catalogCounts.tracks)||0),
+          elapsedMs:Math.round(performance.now()-startedAt),
+          complete:state.catalogKindsLoaded.tracks
+        });
+      }).catch(error=>{
+        console.warn("[FRAME Audio] Background all-tracks warm-up failed; opening All Tracks will retry.",error);
+      });
+    };
+    if(typeof window.requestIdleCallback==="function"){
+      window.requestIdleCallback(start,{timeout:1200});
+    }else{
+      window.setTimeout(start,0);
+    }
+  }
   async function syncCatalogInBackground() {
     await load();
     const kinds=new Set(catalogKindsForView(state.view));
@@ -3751,6 +3779,6 @@ export function initLibraryUI(options = {}) {
   });
   loadUserPlaylists();
   loadPlayerPreferences();updatePlayerModeButton();updateShuffleButton();
-  setDock(null);void showView("music");
+  setDock(null);void showView("music").finally(scheduleTrackCatalogWarmup);
   return {showView,refresh,load,handleAndroidBack};
 }
