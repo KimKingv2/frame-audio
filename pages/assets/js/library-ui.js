@@ -40,11 +40,20 @@ export function initLibraryUI(options = {}) {
     catalogProgress:{tracks:{phase:"idle"},folders:{phase:"idle"},shows:{phase:"idle"},episodes:{phase:"idle"}}
   };
   const PLAY_MODES=["sequential","repeat-one","repeat-all"];
+  function normalizePlayerSpeed(value){
+    if(value===null||value===undefined||String(value).trim()==="")return 1;
+    const rate=Number(value);
+    if(!Number.isFinite(rate))return 1;
+    return Math.min(14,Math.max(6,Math.round(rate*10)))/10;
+  }
+  function playerSpeedOptionValue(value){return normalizePlayerSpeed(value).toFixed(1);}
   const PLAYER_CONTROL_ICONS=Object.freeze({
     shuffle:'<svg class="player-utility-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 4h4v4M4 7h2.3c3.9 0 5.5 10 9.4 10H20m-4-4 4 4-4 4M4 17h2.3c1.8 0 3.1-1.5 4.3-3.3M14 7.1c.6-.1 1.2-.1 1.7-.1H20m-4-4 4 4-4 4"/></svg>',
     sequential:'<svg class="player-utility-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 6h2m4 0h8M5 12h2m4 0h8M5 18h2m4 0h8"/><circle cx="4" cy="6" r=".7" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r=".7" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r=".7" fill="currentColor" stroke="none"/></svg>',
     repeatOne:'<svg class="player-utility-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 4h4v4M4 9V8a4 4 0 0 1 4-4h12m-4 12 4 4-4 4M20 15v1a4 4 0 0 1-4 4H4"/><circle cx="12" cy="12" r="4.1"/><path d="M12.8 10.2v3.7m-1.5-2.5 1.5-1.2"/></svg>',
-    repeatAll:'<svg class="player-utility-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 4h4v4M4 9V8a4 4 0 0 1 4-4h12m-4 12 4 4-4 4M20 15v1a4 4 0 0 1-4 4H4"/></svg>'
+    repeatAll:'<svg class="player-utility-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 4h4v4M4 9V8a4 4 0 0 1 4-4h12m-4 12 4 4-4 4M20 15v1a4 4 0 0 1-4 4H4"/></svg>',
+    lyrics:'<svg class="player-utility-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 6.5h8M4.5 11h6M4.5 15.5h5"/><path d="M17 4.5v10.1a2.35 2.35 0 1 1-1.75-2.27V6.1l4.25-1v7.35"/></svg>',
+    stop:'<svg class="player-utility-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6.5" y="6.5" width="11" height="11" rx="1.7"/></svg>'
   });
   const TRACKS_PAGE_SIZE=500;
   const QUEUE_ROW_HEIGHT_DESKTOP=58;
@@ -1612,8 +1621,8 @@ export function initLibraryUI(options = {}) {
     if(state.shuffleEnabled&&validOrder){state.shuffleOrder=mappedOrder;state.shufflePosition=state.shuffleOrder.indexOf(state.queueIndex);}
     else rebuildShuffleOrder(state.queueIndex);
     const rate=Number(saved.playbackRate);
-    state.speed=Number.isFinite(rate)?Math.min(2,Math.max(.5,rate)):1;
-    const speedSelect=$("#player-speed");if(speedSelect)speedSelect.value=String(state.speed);
+    state.speed=normalizePlayerSpeed(rate);
+    const speedSelect=$("#player-speed");if(speedSelect)speedSelect.value=playerSpeedOptionValue(state.speed);
     let position=null;
     try{position=JSON.parse(localStorage.getItem(PLAYBACK_POSITION_STORAGE_KEY)||"null");}catch{}
     const positionMatches=position&&position.version===1&&position.itemType===type&&
@@ -1621,8 +1630,8 @@ export function initLibraryUI(options = {}) {
        (String(position.path||"")&&String(position.path)===pathOf(state.currentItem)));
     state.restorePositionMs=positionMatches&&Number.isFinite(Number(position.positionMs))?Math.max(0,Number(position.positionMs)):0;
     if(positionMatches&&Number.isFinite(Number(position.playbackRate))){
-      state.speed=Math.min(2,Math.max(.5,Number(position.playbackRate)));
-      if(speedSelect)speedSelect.value=String(state.speed);
+      state.speed=normalizePlayerSpeed(position.playbackRate);
+      if(speedSelect)speedSelect.value=playerSpeedOptionValue(state.speed);
     }
     state.restoredPlaybackPending=true;state.lastLocalPositionSaveAt=0;
     updatePlayerModeButton();updateShuffleButton();setDock(state.currentItem);
@@ -3113,9 +3122,8 @@ export function initLibraryUI(options = {}) {
         ?requestedRestoreMs:type==="episode"?Number(saved.item?.position_ms||0):0;
       state.restoredPlaybackPending=false;
       state.lastProgressSave=0;
-      state.speed=type==="episode"&&Number.isFinite(Number(saved.item?.playback_rate))
-        ?Math.min(2,Math.max(.5,Number(saved.item.playback_rate))):1;
-      $("#player-speed").value=String(state.speed);
+      state.speed=type==="episode"?normalizePlayerSpeed(saved.item?.playback_rate):1;
+      $("#player-speed").value=playerSpeedOptionValue(state.speed);
       savePlaybackQueueState();savePlaybackPosition(true,state.restorePositionMs);
       setDock(item);
       $("#player-type").textContent=(type==="episode"?"PODCAST":"MUSIC")+" · "+providerLabel.toUpperCase();
@@ -3598,7 +3606,13 @@ export function initLibraryUI(options = {}) {
     e.target.style.setProperty("--seek-progress",`${value/10}%`);
   });
   $("#player-seek")?.addEventListener("change",e=>{if(Number.isFinite(audio.duration)&&audio.duration>0)audio.currentTime=audio.duration*Number(e.target.value)/1000;});
-  $("#player-speed")?.addEventListener("change",e=>{state.speed=Math.min(2,Math.max(.5,Number(e.target.value)||1));audio.playbackRate=state.speed;if(state.currentItem?.itemType==="episode")saveProgress(true);savePlaybackQueueState();});
+  $("#player-speed")?.addEventListener("change",e=>{
+    state.speed=normalizePlayerSpeed(e.target.value);
+    e.target.value=playerSpeedOptionValue(state.speed);
+    audio.playbackRate=state.speed;
+    if(state.currentItem?.itemType==="episode")saveProgress(true);
+    savePlaybackQueueState();
+  });
 
   $("#player-shuffle")?.addEventListener("click",()=>{
     state.shuffleEnabled=!state.shuffleEnabled;
