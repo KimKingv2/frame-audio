@@ -8,6 +8,7 @@ on:
     paths:
       - "pages/**"
       - "functions/api/catalog/**"
+      - "functions/assets/fonts/**"
       - "android/**"
       - ".github/scripts/check-pwa.mjs"
       - ".github/scripts/test-openlist-network-policy.mjs"
@@ -18,6 +19,7 @@ on:
     paths:
       - "pages/**"
       - "functions/api/catalog/**"
+      - "functions/assets/fonts/**"
       - "android/**"
       - ".github/scripts/check-pwa.mjs"
       - ".github/workflows/pwa-check.yml"
@@ -42,6 +44,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check pages/sw.js
+          node --check functions/assets/fonts/NotoSansTC-VF.ttf.js
           node --check pages/assets/js/pwa.js
           node --check pages/assets/js/catalog-cache.js
           node --check pages/assets/js/library-ui.js
