@@ -2,7 +2,7 @@
  * Cache the static application shell only. API, authentication, stream and
  * Range requests always go directly to the network.
  */
-const CACHE_NAME = "frame-audio-pwa-shell-v17";
+const CACHE_NAME = "frame-audio-pwa-shell-v18";
 const FONT_CACHE = "frame-audio-fonts-v1";
 const FONT_PATH = "/assets/fonts/NotoSansTC-VF.ttf";
 const CORE_FONTS = [
@@ -19,7 +19,7 @@ const CORE_ASSETS = [
   "/assets/css/library.css?v=20261117-podcast-cover-simple1",
   "/assets/css/interaction.css?v=20261214-queue-search-r1",
   "/assets/css/pwa.css?v=20261208-pwa1",
-  "/assets/css/now-playing-controls.css?v=20261216-unified-now-playing-visual-r2",
+  "/assets/css/now-playing-controls.css?v=20261216-unified-now-playing-visual-r3",
   "/assets/js/app.js?v=20261216-unified-now-playing-controls-r2",
   "/assets/js/local-openlist-session.js?v=20261215-android-native-openlist-api-r1",
   "/assets/js/now-playing-marquee.js?v=20261208-dock-marquee2",

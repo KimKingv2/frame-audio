@@ -48,10 +48,10 @@
   pointer-events:none;
 }
 .now-playing-tools-host .controls #player-lyrics:disabled{
-  color:#736a7b!important;
-  border-color:rgba(192,169,211,.075)!important;
-  background-color:rgba(255,255,255,.012)!important;
-  opacity:.62!important;
+  color:#94879f!important;
+  border-color:rgba(192,169,211,.12)!important;
+  background-color:rgba(255,255,255,.018)!important;
+  opacity:1!important;
   cursor:not-allowed!important;
 }
 .now-playing-tools-host .controls #player-speed{
