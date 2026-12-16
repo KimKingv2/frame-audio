@@ -56,6 +56,7 @@ assert.ok(player.includes('state.speed=normalizePlayerSpeed(rate)') &&
 assert.ok(player.includes('state.speed=normalizePlayerSpeed(e.target.value)') &&
   player.includes('e.target.value=playerSpeedOptionValue(state.speed)'),
   "The selected speed is normalized before applying HTMLAudioElement.playbackRate.");
+assert.ok(!player.includes("speedSelect.value=String(state.speed)") && player.split("speedSelect.value=playerSpeedOptionValue(state.speed)").length - 1 === 2, "Both saved queue and saved position restore paths select a valid one-decimal menu option.");
 assert.ok(html.includes('<link rel="preload" href="/assets/fonts/NotoSansTC-VF.ttf?v=20261216-audio-noto-font-r1" as="font" type="font/ttf" crossorigin>'), "Audio preloads the Reader Noto Sans TC font from its same-origin route.");
 assert.ok(html.includes('@font-face{font-family:"NotoSansTC";src:url("/assets/fonts/NotoSansTC-VF.ttf?v=20261216-audio-noto-font-r1") format("truetype");font-style:normal;font-weight:100 900;font-display:block}'), "Audio uses the Noto Sans TC variable font face without an immediate fallback swap.");
 assert.ok(html.includes('font-family:"NotoSansTC","PingFang TC","Heiti TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif'), "The global Audio UI uses Noto Sans TC with platform fallbacks.");
