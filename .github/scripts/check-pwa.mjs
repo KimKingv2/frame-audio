@@ -10,6 +10,7 @@ const exists = (relative) => fs.existsSync(path.join(root, relative));
 const html = read("pages/index.html");
 const manifest = JSON.parse(read("pages/manifest.webmanifest"));
 const worker = read("pages/sw.js");
+const nowPlayingControlsCss = read("pages/assets/css/now-playing-controls.css");
 const fontFunction = read("functions/assets/fonts/NotoSansTC-VF.ttf.js");
 const fontLicense = read("pages/assets/licenses/NotoSansTC-OFL.txt");
 const pwaCss = read("pages/assets/css/pwa.css");
@@ -32,6 +33,12 @@ assert.match(html, /apple-mobile-web-app-capable/);
 assert.match(html, /apple-touch-icon/);
 assert.match(html, /assets\/css\/pwa\.css\?v=/);
 assert.match(html, /assets\/js\/pwa\.js\?v=/);
+assert.ok(html.includes('<link rel="stylesheet" href="/assets/css/now-playing-controls.css?v=20261216-playback-mode-visual-r1">'), "The dedicated Now Playing controls stylesheet is linked after legacy inline styles.");
+assert.ok(nowPlayingControlsCss.includes("#player-shuffle.active") && nowPlayingControlsCss.includes("#player-mode.active"), "Shuffle and play-mode active states have dedicated muted styling.");
+assert.ok(nowPlayingControlsCss.includes("background-image:none!important") && nowPlayingControlsCss.includes("filter:none!important"), "The new control styles neutralize legacy gradient glyph and brightness filters.");
+assert.ok(nowPlayingControlsCss.includes("stroke:currentColor") && nowPlayingControlsCss.includes(".player-utility-icon"), "The controls use crisp, consistent SVG stroke icons.");
+assert.ok(html.includes('id="player-shuffle" type="button" aria-label="隨機播放：關閉" aria-pressed="false" title="隨機播放：關閉"><svg class="player-utility-icon"'), "Shuffle has an inline SVG icon before JavaScript initializes.");
+assert.ok(html.includes('id="player-mode" type="button" aria-label="順序播放" title="順序播放" data-mode="sequential"><svg class="player-utility-icon"'), "Sequential mode has an inline ordered-list SVG before JavaScript initializes.");
 assert.ok(html.includes('<link rel="preload" href="/assets/fonts/NotoSansTC-VF.ttf?v=20261216-audio-noto-font-r1" as="font" type="font/ttf" crossorigin>'), "Audio preloads the Reader Noto Sans TC font from its same-origin route.");
 assert.ok(html.includes('@font-face{font-family:"NotoSansTC";src:url("/assets/fonts/NotoSansTC-VF.ttf?v=20261216-audio-noto-font-r1") format("truetype");font-style:normal;font-weight:100 900;font-display:block}'), "Audio uses the Noto Sans TC variable font face without an immediate fallback swap.");
 assert.ok(html.includes('font-family:"NotoSansTC","PingFang TC","Heiti TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif'), "The global Audio UI uses Noto Sans TC with platform fallbacks.");
@@ -87,7 +94,8 @@ const mediaExclusion = worker.indexOf('if (request.destination === "audio" || re
 const staticDispatch = worker.indexOf("if (isCacheableStaticAsset(url))", fetchHandler);
 assert.ok(fetchHandler >= 0 && apiExclusion >= 0 && rangeExclusion >= 0 && mediaExclusion >= 0 && staticDispatch >= 0, "API, Range, audio/video and static-resource guards are required.");
 assert.ok(apiExclusion < staticDispatch && rangeExclusion < staticDispatch && mediaExclusion < staticDispatch, "Network-only guards must run before static caching.");
-assert.match(worker, /frame-audio-pwa-shell-v15/);
+assert.match(worker, /frame-audio-pwa-shell-v16/);
+assert.ok(corePaths.includes("/assets/css/now-playing-controls.css?v=20261216-playback-mode-visual-r1"), "The new Now Playing controls stylesheet is precached.");
 assert.ok(worker.includes('const FONT_CACHE = "frame-audio-fonts-v1";'), "The font has a separate stable Cache Storage.");
 assert.ok(worker.includes('const FONT_PATH = "/assets/fonts/NotoSansTC-VF.ttf";'), "The font route is handled separately from generic static assets.");
 assert.ok(worker.includes('/assets/fonts/NotoSansTC-VF.ttf?v=20261216-audio-noto-font-r1'), "The persistent font uses a versioned cache key.");
@@ -105,6 +113,15 @@ assert.ok(corePaths.includes("/assets/js/local-openlist-session.js?v=20261215-an
 assert.ok(corePaths.includes("/assets/js/openlist-client.js?v=20261215-android-native-openlist-api-r1"), "OpenList client with the Tailscale local-network allowlist is precached");
 assert.ok(app.includes('from "./openlist-client.js?v=20261215-android-native-openlist-api-r1"') && player.includes('from "./openlist-client.js?v=20261215-android-native-openlist-api-r1"'), "App and player share one configured OpenList client module instance");
 assert.ok(corePaths.includes("/assets/js/app.js?v=20261215-track-cache-warmup-r1"), "Updated Audio app entry bundle is precached");
+const modeButtonStart=player.indexOf("function updatePlayerModeButton()");
+const shuffleButtonStart=player.indexOf("function updateShuffleButton()");
+const shuffleButtonEnd=player.indexOf("function rebuildShuffleOrder(",shuffleButtonStart);
+assert.ok(modeButtonStart>=0&&shuffleButtonStart>modeButtonStart&&shuffleButtonEnd>shuffleButtonStart, "The mode and shuffle state renderers remain present.");
+const modeButtonSource=player.slice(modeButtonStart,shuffleButtonStart);
+const shuffleButtonSource=player.slice(shuffleButtonStart,shuffleButtonEnd);
+assert.ok(modeButtonSource.includes("PLAYER_CONTROL_ICONS.sequential") && modeButtonSource.includes("PLAYER_CONTROL_ICONS.repeatOne") && modeButtonSource.includes("PLAYER_CONTROL_ICONS.repeatAll") && modeButtonSource.includes("button.dataset.mode=state.playMode"), "Sequential, repeat-one and repeat-all each select the appropriate SVG and mode state.");
+assert.ok(shuffleButtonSource.includes("PLAYER_CONTROL_ICONS.shuffle") && shuffleButtonSource.includes("button.dataset.enabled=String(state.shuffleEnabled)") && shuffleButtonSource.includes('setAttribute("aria-pressed",String(state.shuffleEnabled))'), "Shuffle SVG, data state and accessible pressed state remain synchronized.");
+assert.ok(player.includes('$("#player-shuffle")?.addEventListener("click"') && player.includes('$("#player-mode")?.addEventListener("click"'), "Both original playback control click handlers remain intact.");
 assert.ok(corePaths.includes("/assets/js/library-ui.js?v=20261215-track-cache-warmup-r1"), "Updated player module is precached");
 assert.ok(player.includes("function scheduleTrackCatalogWarmup()") &&
   player.includes('ensureCatalogKind("tracks",{renderOnComplete:false})') &&

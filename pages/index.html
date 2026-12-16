@@ -1206,6 +1206,7 @@ header.top .topright > button#open-settings:active{
 }
 
 </style>
+<link rel="stylesheet" href="/assets/css/now-playing-controls.css?v=20261216-playback-mode-visual-r1">
 </head>
 <body>
 <button class="mobile-nav-scrim" id="mobile-nav-scrim" type="button" aria-label="關閉導覽選單" aria-hidden="true" tabindex="-1"></button>
@@ -1287,8 +1288,8 @@ header.top .topright > button#open-settings:active{
   <div class="controls" id="player-detail-controls" aria-label="播放詳情控制">
     <div class="player-control-row">
       <div class="player-control-group" role="group" aria-label="播放模式與音訊工具">
-        <button class="player-utility" id="player-shuffle" type="button" aria-label="隨機播放：關閉" aria-pressed="false" title="隨機播放：關閉">⤨</button>
-        <button class="player-utility" id="player-mode" type="button" aria-label="順序播放" title="順序播放">→</button>
+        <button class="player-utility" id="player-shuffle" type="button" aria-label="隨機播放：關閉" aria-pressed="false" title="隨機播放：關閉"><svg class="player-utility-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 4h4v4M4 7h2.3c3.9 0 5.5 10 9.4 10H20m-4-4 4 4-4 4M4 17h2.3c1.8 0 3.1-1.5 4.3-3.3M14 7.1c.6-.1 1.2-.1 1.7-.1H20m-4-4 4 4-4 4"/></svg></button>
+        <button class="player-utility" id="player-mode" type="button" aria-label="順序播放" title="順序播放" data-mode="sequential"><svg class="player-utility-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 6h2m4 0h8M5 12h2m4 0h8M5 18h2m4 0h8"/><circle cx="4" cy="6" r=".7" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r=".7" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r=".7" fill="currentColor" stroke="none"/></svg></button>
         <span class="player-control-separator" aria-hidden="true"></span>
         <button class="player-utility" id="player-lyrics" type="button" disabled aria-label="歌詞" title="歌詞">♫</button>
         <select id="player-speed" aria-label="播放速度" title="播放速度">
