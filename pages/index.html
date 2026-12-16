@@ -1308,11 +1308,6 @@ header.top .topright > button#open-settings:active{
 </div>
 
 <section class="player-queue-panel" id="player-queue-panel" aria-labelledby="player-queue-heading" hidden>
-  <div class="player-queue-search-wrap">
-    <input class="player-queue-search" id="player-queue-search" type="search"
-      placeholder="搜尋目前播放列表…" aria-label="搜尋目前播放列表"
-      autocomplete="off" spellcheck="false">
-  </div>
   <header class="player-queue-header">
     <div class="player-queue-heading-copy">
       <span class="kicker">UP NEXT</span>
@@ -1321,6 +1316,11 @@ header.top .topright > button#open-settings:active{
     </div>
     <button class="player-queue-close" id="player-queue-close" type="button" aria-label="關閉播放列表" title="關閉">×</button>
   </header>
+  <div class="player-queue-search-wrap">
+    <input class="player-queue-search" id="player-queue-search" type="search"
+      placeholder="搜尋目前播放列表…" aria-label="搜尋目前播放列表"
+      autocomplete="off" spellcheck="false">
+  </div>
   <div class="player-queue-list" id="player-queue-list" role="list" aria-label="目前播放佇列">
     <div class="player-queue-empty">從歌曲、專輯、歌手、資料夾或 Podcast 節目開始播放，這裡就會顯示待播項目。</div>
   </div>
