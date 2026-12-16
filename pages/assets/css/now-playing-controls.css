@@ -1,7 +1,9 @@
-/* FRAME Audio · Now Playing shuffle and play-order controls.
-   Soft violet states replace legacy bright gradient text and brightness filters. */
+/* FRAME Audio · unified Now Playing control language.
+   Keep every utility glyph and the speed selector on the same muted violet surface. */
 .now-playing-tools-host .controls #player-shuffle,
-.now-playing-tools-host .controls #player-mode{
+.now-playing-tools-host .controls #player-mode,
+.now-playing-tools-host .controls #player-lyrics,
+.now-playing-tools-host .controls #player-stop{
   box-sizing:border-box!important;
   display:grid!important;
   place-items:center!important;
@@ -25,11 +27,15 @@
   box-shadow:inset 0 1px rgba(255,255,255,.018)!important;
   filter:none!important;
   opacity:1!important;
+  font-size:0!important;
+  line-height:0!important;
   text-shadow:none!important;
   transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .16s ease!important;
 }
 .now-playing-tools-host .controls #player-shuffle .player-utility-icon,
-.now-playing-tools-host .controls #player-mode .player-utility-icon{
+.now-playing-tools-host .controls #player-mode .player-utility-icon,
+.now-playing-tools-host .controls #player-lyrics .player-utility-icon,
+.now-playing-tools-host .controls #player-stop .player-utility-icon{
   display:block!important;
   width:19px!important;
   height:19px!important;
@@ -41,16 +47,71 @@
   stroke-linejoin:round;
   pointer-events:none;
 }
+.now-playing-tools-host .controls #player-lyrics:disabled{
+  color:#736a7b!important;
+  border-color:rgba(192,169,211,.075)!important;
+  background-color:rgba(255,255,255,.012)!important;
+  opacity:.62!important;
+  cursor:not-allowed!important;
+}
+.now-playing-tools-host .controls #player-speed{
+  box-sizing:border-box!important;
+  flex:0 0 78px!important;
+  width:78px!important;
+  min-width:78px!important;
+  max-width:78px!important;
+  height:44px!important;
+  min-height:44px!important;
+  max-height:44px!important;
+  margin:0!important;
+  padding:0 23px 0 9px!important;
+  border:1px solid rgba(192,169,211,.12)!important;
+  border-radius:13px!important;
+  color:#94879f!important;
+  -webkit-text-fill-color:currentColor!important;
+  background-color:rgba(255,255,255,.018)!important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='m7 10 5 5 5-5' stroke='%2394879f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important;
+  background-repeat:no-repeat!important;
+  background-position:right 8px center!important;
+  background-size:11px 11px!important;
+  appearance:none!important;
+  -webkit-appearance:none!important;
+  color-scheme:dark;
+  box-shadow:inset 0 1px rgba(255,255,255,.018)!important;
+  filter:none!important;
+  opacity:1!important;
+  font-size:11px!important;
+  font-weight:500!important;
+  line-height:1!important;
+  text-align:center!important;
+  text-shadow:none!important;
+  cursor:pointer!important;
+  transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease!important;
+}
+.now-playing-tools-host .controls #player-speed option{
+  color:#b9a5c7;
+  background:#18141d;
+}
 .now-playing-tools-host .controls #player-shuffle:hover:not(:disabled),
-.now-playing-tools-host .controls #player-mode:hover:not(:disabled){
+.now-playing-tools-host .controls #player-mode:hover:not(:disabled),
+.now-playing-tools-host .controls #player-lyrics:hover:not(:disabled),
+.now-playing-tools-host .controls #player-stop:hover:not(:disabled),
+.now-playing-tools-host .controls #player-speed:hover{
   color:#b9a5c7!important;
   -webkit-text-fill-color:currentColor!important;
   border-color:rgba(181,151,202,.22)!important;
   background-color:rgba(139,104,164,.075)!important;
-  background-image:none!important;
   box-shadow:inset 0 1px rgba(255,255,255,.025)!important;
   filter:none!important;
+}
+.now-playing-tools-host .controls #player-shuffle:hover:not(:disabled),
+.now-playing-tools-host .controls #player-mode:hover:not(:disabled),
+.now-playing-tools-host .controls #player-lyrics:hover:not(:disabled),
+.now-playing-tools-host .controls #player-stop:hover:not(:disabled){
   transform:translateY(-1px);
+}
+.now-playing-tools-host .controls #player-speed:hover{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='m7 10 5 5 5-5' stroke='%23b9a5c7' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important;
 }
 .now-playing-tools-host .controls #player-shuffle.active,
 .now-playing-tools-host .controls #player-mode.active{
@@ -73,18 +134,25 @@
   filter:none!important;
 }
 .now-playing-tools-host .controls #player-shuffle:active,
-.now-playing-tools-host .controls #player-mode:active{
+.now-playing-tools-host .controls #player-mode:active,
+.now-playing-tools-host .controls #player-lyrics:active,
+.now-playing-tools-host .controls #player-stop:active{
   transform:scale(.96);
   filter:none!important;
 }
 .now-playing-tools-host .controls #player-shuffle:focus-visible,
-.now-playing-tools-host .controls #player-mode:focus-visible{
+.now-playing-tools-host .controls #player-mode:focus-visible,
+.now-playing-tools-host .controls #player-lyrics:focus-visible,
+.now-playing-tools-host .controls #player-stop:focus-visible,
+.now-playing-tools-host .controls #player-speed:focus-visible{
   outline:2px solid rgba(173,141,197,.36)!important;
   outline-offset:3px!important;
 }
 @media(max-width:760px){
   .now-playing-tools-host .controls #player-shuffle,
-  .now-playing-tools-host .controls #player-mode{
+  .now-playing-tools-host .controls #player-mode,
+  .now-playing-tools-host .controls #player-lyrics,
+  .now-playing-tools-host .controls #player-stop{
     flex-basis:36px!important;
     width:36px!important;
     min-width:36px!important;
@@ -95,8 +163,22 @@
     border-radius:11px!important;
   }
   .now-playing-tools-host .controls #player-shuffle .player-utility-icon,
-  .now-playing-tools-host .controls #player-mode .player-utility-icon{
+  .now-playing-tools-host .controls #player-mode .player-utility-icon,
+  .now-playing-tools-host .controls #player-lyrics .player-utility-icon,
+  .now-playing-tools-host .controls #player-stop .player-utility-icon{
     width:18px!important;
     height:18px!important;
+  }
+  .now-playing-tools-host .controls #player-speed{
+    flex-basis:72px!important;
+    width:72px!important;
+    min-width:72px!important;
+    max-width:72px!important;
+    height:36px!important;
+    min-height:36px!important;
+    max-height:36px!important;
+    padding-left:7px!important;
+    padding-right:20px!important;
+    border-radius:11px!important;
   }
 }
