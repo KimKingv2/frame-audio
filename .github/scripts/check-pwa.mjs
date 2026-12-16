@@ -131,7 +131,7 @@ assert.ok(corePaths.includes("/assets/js/local-openlist-session.js?v=20261215-an
 assert.ok(corePaths.includes("/assets/js/openlist-client.js?v=20261215-android-native-openlist-api-r1"), "OpenList client with the Tailscale local-network allowlist is precached");
 assert.ok(app.includes('from "./openlist-client.js?v=20261215-android-native-openlist-api-r1"') && player.includes('from "./openlist-client.js?v=20261215-android-native-openlist-api-r1"'), "App and player share one configured OpenList client module instance");
 assert.ok(corePaths.includes("/assets/js/app.js?v=20261216-unified-now-playing-controls-r2"), "Updated Audio app entry bundle is precached");
-assert.ok(html.includes('/assets/js/app.js?v=20261216-playback-mode-controls-r1'), "The HTML entry point requests the versioned app bundle.");
+assert.ok(html.includes('/assets/js/app.js?v=20261216-unified-now-playing-controls-r2'), "The HTML entry point requests the versioned app bundle.");
 assert.ok(app.includes('from "./library-ui.js?v=20261216-unified-now-playing-controls-r2"'), "The app imports the versioned player UI bundle.");
 const modeButtonStart=player.indexOf("function updatePlayerModeButton()");
 const shuffleButtonStart=player.indexOf("function updateShuffleButton()");
