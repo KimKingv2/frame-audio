@@ -1631,7 +1631,7 @@ export function initLibraryUI(options = {}) {
     state.restorePositionMs=positionMatches&&Number.isFinite(Number(position.positionMs))?Math.max(0,Number(position.positionMs)):0;
     if(positionMatches&&Number.isFinite(Number(position.playbackRate))){
       state.speed=normalizePlayerSpeed(position.playbackRate);
-      if(speedSelect)speedSelect.value=String(state.speed);
+      if(speedSelect)speedSelect.value=playerSpeedOptionValue(state.speed);
     }
     state.restoredPlaybackPending=true;state.lastLocalPositionSaveAt=0;
     updatePlayerModeButton();updateShuffleButton();setDock(state.currentItem);
