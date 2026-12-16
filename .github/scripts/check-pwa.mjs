@@ -112,7 +112,9 @@ assert.ok(fontLicense.includes("SIL OPEN FONT LICENSE Version 1.1"), "The font l
 assert.ok(corePaths.includes("/assets/js/local-openlist-session.js?v=20261215-android-native-openlist-api-r1"), "Secure Local OpenList session module is precached");
 assert.ok(corePaths.includes("/assets/js/openlist-client.js?v=20261215-android-native-openlist-api-r1"), "OpenList client with the Tailscale local-network allowlist is precached");
 assert.ok(app.includes('from "./openlist-client.js?v=20261215-android-native-openlist-api-r1"') && player.includes('from "./openlist-client.js?v=20261215-android-native-openlist-api-r1"'), "App and player share one configured OpenList client module instance");
-assert.ok(corePaths.includes("/assets/js/app.js?v=20261215-track-cache-warmup-r1"), "Updated Audio app entry bundle is precached");
+assert.ok(corePaths.includes("/assets/js/app.js?v=20261216-playback-mode-controls-r1"), "Updated Audio app entry bundle is precached");
+assert.ok(html.includes('/assets/js/app.js?v=20261216-playback-mode-controls-r1'), "The HTML entry point requests the versioned app bundle.");
+assert.ok(app.includes('from "./library-ui.js?v=20261216-playback-mode-controls-r1"'), "The app imports the versioned player UI bundle.");
 const modeButtonStart=player.indexOf("function updatePlayerModeButton()");
 const shuffleButtonStart=player.indexOf("function updateShuffleButton()");
 const shuffleButtonEnd=player.indexOf("function rebuildShuffleOrder(",shuffleButtonStart);
@@ -122,7 +124,7 @@ const shuffleButtonSource=player.slice(shuffleButtonStart,shuffleButtonEnd);
 assert.ok(modeButtonSource.includes("PLAYER_CONTROL_ICONS.sequential") && modeButtonSource.includes("PLAYER_CONTROL_ICONS.repeatOne") && modeButtonSource.includes("PLAYER_CONTROL_ICONS.repeatAll") && modeButtonSource.includes("button.dataset.mode=state.playMode"), "Sequential, repeat-one and repeat-all each select the appropriate SVG and mode state.");
 assert.ok(shuffleButtonSource.includes("PLAYER_CONTROL_ICONS.shuffle") && shuffleButtonSource.includes("button.dataset.enabled=String(state.shuffleEnabled)") && shuffleButtonSource.includes('setAttribute("aria-pressed",String(state.shuffleEnabled))'), "Shuffle SVG, data state and accessible pressed state remain synchronized.");
 assert.ok(player.includes('$("#player-shuffle")?.addEventListener("click"') && player.includes('$("#player-mode")?.addEventListener("click"'), "Both original playback control click handlers remain intact.");
-assert.ok(corePaths.includes("/assets/js/library-ui.js?v=20261215-track-cache-warmup-r1"), "Updated player module is precached");
+assert.ok(corePaths.includes("/assets/js/library-ui.js?v=20261216-playback-mode-controls-r1"), "Updated player module is precached");
 assert.ok(player.includes("function scheduleTrackCatalogWarmup()") &&
   player.includes('ensureCatalogKind("tracks",{renderOnComplete:false})') &&
   player.includes('window.requestIdleCallback(start,{timeout:1200})'),
