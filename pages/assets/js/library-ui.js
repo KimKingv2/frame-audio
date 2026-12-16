@@ -40,6 +40,12 @@ export function initLibraryUI(options = {}) {
     catalogProgress:{tracks:{phase:"idle"},folders:{phase:"idle"},shows:{phase:"idle"},episodes:{phase:"idle"}}
   };
   const PLAY_MODES=["sequential","repeat-one","repeat-all"];
+  const PLAYER_CONTROL_ICONS=Object.freeze({
+    shuffle:'<svg class="player-utility-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 4h4v4M4 7h2.3c3.9 0 5.5 10 9.4 10H20m-4-4 4 4-4 4M4 17h2.3c1.8 0 3.1-1.5 4.3-3.3M14 7.1c.6-.1 1.2-.1 1.7-.1H20m-4-4 4 4-4 4"/></svg>',
+    sequential:'<svg class="player-utility-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 6h2m4 0h8M5 12h2m4 0h8M5 18h2m4 0h8"/><circle cx="4" cy="6" r=".7" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r=".7" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r=".7" fill="currentColor" stroke="none"/></svg>',
+    repeatOne:'<svg class="player-utility-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 4h4v4M4 9V8a4 4 0 0 1 4-4h12m-4 12 4 4-4 4M20 15v1a4 4 0 0 1-4 4H4"/><circle cx="12" cy="12" r="4.1"/><path d="M12.8 10.2v3.7m-1.5-2.5 1.5-1.2"/></svg>',
+    repeatAll:'<svg class="player-utility-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 4h4v4M4 9V8a4 4 0 0 1 4-4h12m-4 12 4 4-4 4M20 15v1a4 4 0 0 1-4 4H4"/></svg>'
+  });
   const TRACKS_PAGE_SIZE=500;
   const QUEUE_ROW_HEIGHT_DESKTOP=58;
   const QUEUE_ROW_HEIGHT_MOBILE=54;
@@ -173,8 +179,31 @@ export function initLibraryUI(options = {}) {
   const mediaNetworkStateName=value=>["NETWORK_EMPTY","NETWORK_IDLE","NETWORK_LOADING","NETWORK_NO_SOURCE"][Number(value)]||"UNKNOWN";
   function loadPlayerPreferences(){try{const saved=JSON.parse(localStorage.getItem("frame-audio-player-preferences")||"{}");if(PLAY_MODES.includes(saved.playMode))state.playMode=saved.playMode;state.shuffleEnabled=saved.shuffleEnabled===true;}catch{}}
   function savePlayerPreferences(){try{localStorage.setItem("frame-audio-player-preferences",JSON.stringify({playMode:state.playMode,shuffleEnabled:state.shuffleEnabled}));}catch{}}
-  function updatePlayerModeButton(){const button=$("#player-mode");if(!button)return;const config={sequential:{icon:"→",label:"順序播放"},"repeat-one":{icon:"↻¹",label:"單曲循環"},"repeat-all":{icon:"↻",label:"列表循環"}}[state.playMode]||{icon:"→",label:"順序播放"};button.textContent=config.icon;button.title=config.label;button.setAttribute("aria-label",config.label);button.classList.toggle("active",state.playMode!=="sequential");audio.loop=false;}
-  function updateShuffleButton(){const button=$("#player-shuffle");if(!button)return;button.textContent="⤨";button.title=state.shuffleEnabled?"隨機播放：開啟":"隨機播放：關閉";button.setAttribute("aria-label",button.title);button.setAttribute("aria-pressed",String(state.shuffleEnabled));button.classList.toggle("active",state.shuffleEnabled);}
+  function updatePlayerModeButton(){
+    const button=$("#player-mode");
+    if(!button)return;
+    const config={
+      sequential:{icon:PLAYER_CONTROL_ICONS.sequential,label:"順序播放"},
+      "repeat-one":{icon:PLAYER_CONTROL_ICONS.repeatOne,label:"單曲循環"},
+      "repeat-all":{icon:PLAYER_CONTROL_ICONS.repeatAll,label:"列表循環"}
+    }[state.playMode]||{icon:PLAYER_CONTROL_ICONS.sequential,label:"順序播放"};
+    button.innerHTML=config.icon;
+    button.dataset.mode=state.playMode;
+    button.title=config.label;
+    button.setAttribute("aria-label",config.label);
+    button.classList.toggle("active",state.playMode!=="sequential");
+    audio.loop=false;
+  }
+  function updateShuffleButton(){
+    const button=$("#player-shuffle");
+    if(!button)return;
+    button.innerHTML=PLAYER_CONTROL_ICONS.shuffle;
+    button.dataset.enabled=String(state.shuffleEnabled);
+    button.title=state.shuffleEnabled?"隨機播放：開啟":"隨機播放：關閉";
+    button.setAttribute("aria-label",button.title);
+    button.setAttribute("aria-pressed",String(state.shuffleEnabled));
+    button.classList.toggle("active",state.shuffleEnabled);
+  }
   function rebuildShuffleOrder(currentIndex=state.queueIndex){
     const order=state.queue.map((_,index)=>index);
     if(state.shuffleEnabled&&order.length>1){
