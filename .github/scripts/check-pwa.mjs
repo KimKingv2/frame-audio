@@ -96,7 +96,7 @@ assert.ok(worker.includes("await Promise.all(CORE_FONTS.map(precachePersistentFo
 const fontDispatch = worker.indexOf("if (url.pathname === FONT_PATH)");
 const staticDispatchForFont = worker.indexOf("if (isCacheableStaticAsset(url))", fetchHandler);
 assert.ok(fontDispatch >= 0 && staticDispatchForFont > fontDispatch, "Font Cache First runs before generic static-asset caching.");
-assert.ok(worker.includes('value.startsWith("frame-audio-pwa-shell-")'), "Shell cleanup remains scoped to versioned app-shell caches.");
+assert.ok(worker.includes('name.startsWith("frame-audio-pwa-shell-")'), "Shell cleanup remains scoped to versioned app-shell caches.");
 assert.ok(!"frame-audio-fonts-v1".startsWith("frame-audio-pwa-shell-"), "The persistent font cache survives regular shell cleanup.");
 assert.ok(fontFunction.includes("raw.githubusercontent.com/KimKingv2/frame-ebook/f526b8817a4de8fa4c1bac53db6db03247f413d0/pages/assets/fonts/NotoSansTC-VF.ttf"), "Audio streams the exact Reader font from a pinned commit.");
 assert.ok(fontFunction.includes('"Content-Type": "font/ttf"') && fontFunction.includes("max-age=31536000, immutable"), "The same-origin font response carries the correct MIME type and immutable browser cache header.");
