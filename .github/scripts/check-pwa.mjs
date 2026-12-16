@@ -33,13 +33,14 @@ assert.match(html, /apple-mobile-web-app-capable/);
 assert.match(html, /apple-touch-icon/);
 assert.match(html, /assets\/css\/pwa\.css\?v=/);
 assert.match(html, /assets\/js\/pwa\.js\?v=/);
-assert.ok(html.includes('<link rel="stylesheet" href="/assets/css/now-playing-controls.css?v=20261216-unified-now-playing-visual-r2">'), "The dedicated Now Playing controls stylesheet is linked after legacy inline styles.");
+assert.ok(html.includes('<link rel="stylesheet" href="/assets/css/now-playing-controls.css?v=20261216-unified-now-playing-visual-r3">'), "The dedicated Now Playing controls stylesheet is linked after legacy inline styles.");
 assert.ok(nowPlayingControlsCss.includes("#player-shuffle.active") && nowPlayingControlsCss.includes("#player-mode.active"), "Shuffle and play-mode active states have dedicated muted styling.");
 assert.ok(nowPlayingControlsCss.includes("background-image:none!important") && nowPlayingControlsCss.includes("filter:none!important"), "The new control styles neutralize legacy gradient glyph and brightness filters.");
 assert.ok(nowPlayingControlsCss.includes("stroke:currentColor") && nowPlayingControlsCss.includes(".player-utility-icon"), "The controls use crisp, consistent SVG stroke icons.");
 assert.ok(html.includes('id="player-shuffle" type="button" aria-label="隨機播放：關閉" aria-pressed="false" title="隨機播放：關閉"><svg class="player-utility-icon"'), "Shuffle has an inline SVG icon before JavaScript initializes.");
 assert.ok(html.includes('id="player-mode" type="button" aria-label="順序播放" title="順序播放" data-mode="sequential"><svg class="player-utility-icon"'), "Sequential mode has an inline ordered-list SVG before JavaScript initializes.");
 assert.ok(nowPlayingControlsCss.includes("#player-lyrics") && nowPlayingControlsCss.includes("#player-stop") && nowPlayingControlsCss.includes("#player-speed"), "Lyrics, stop and speed controls share the muted control styling.");
+assert.ok(nowPlayingControlsCss.includes("#player-lyrics:disabled{") && nowPlayingControlsCss.includes("color:#94879f!important;") && nowPlayingControlsCss.includes("opacity:1!important;"), "The disabled Lyrics button retains the same normal icon brightness as the other controls.");
 assert.ok(html.includes('id="player-lyrics" type="button" disabled aria-label="歌詞" title="歌詞"><svg class="player-utility-icon"'), "Lyrics starts with a matching inline SVG icon.");
 assert.ok(html.includes('id="player-stop" type="button" aria-label="停止播放" title="停止播放"><svg class="player-utility-icon"'), "Stop starts with a matching inline SVG icon.");
 for (const speed of ["0.6","0.7","0.8","0.9","1.0","1.1","1.2","1.3","1.4"]) {
@@ -112,7 +113,7 @@ const mediaExclusion = worker.indexOf('if (request.destination === "audio" || re
 const staticDispatch = worker.indexOf("if (isCacheableStaticAsset(url))", fetchHandler);
 assert.ok(fetchHandler >= 0 && apiExclusion >= 0 && rangeExclusion >= 0 && mediaExclusion >= 0 && staticDispatch >= 0, "API, Range, audio/video and static-resource guards are required.");
 assert.ok(apiExclusion < staticDispatch && rangeExclusion < staticDispatch && mediaExclusion < staticDispatch, "Network-only guards must run before static caching.");
-assert.match(worker, /frame-audio-pwa-shell-v17/);
+assert.match(worker, /frame-audio-pwa-shell-v18/);
 assert.ok(corePaths.includes("/assets/css/now-playing-controls.css?v=20261216-unified-now-playing-visual-r2"), "The new Now Playing controls stylesheet is precached.");
 assert.ok(worker.includes('const FONT_CACHE = "frame-audio-fonts-v1";'), "The font has a separate stable Cache Storage.");
 assert.ok(worker.includes('const FONT_PATH = "/assets/fonts/NotoSansTC-VF.ttf";'), "The font route is handled separately from generic static assets.");
