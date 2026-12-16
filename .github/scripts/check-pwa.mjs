@@ -113,7 +113,7 @@ const staticDispatch = worker.indexOf("if (isCacheableStaticAsset(url))", fetchH
 assert.ok(fetchHandler >= 0 && apiExclusion >= 0 && rangeExclusion >= 0 && mediaExclusion >= 0 && staticDispatch >= 0, "API, Range, audio/video and static-resource guards are required.");
 assert.ok(apiExclusion < staticDispatch && rangeExclusion < staticDispatch && mediaExclusion < staticDispatch, "Network-only guards must run before static caching.");
 assert.match(worker, /frame-audio-pwa-shell-v17/);
-assert.ok(corePaths.includes("/assets/css/now-playing-controls.css?v=20261216-playback-mode-visual-r1"), "The new Now Playing controls stylesheet is precached.");
+assert.ok(corePaths.includes("/assets/css/now-playing-controls.css?v=20261216-unified-now-playing-visual-r2"), "The new Now Playing controls stylesheet is precached.");
 assert.ok(worker.includes('const FONT_CACHE = "frame-audio-fonts-v1";'), "The font has a separate stable Cache Storage.");
 assert.ok(worker.includes('const FONT_PATH = "/assets/fonts/NotoSansTC-VF.ttf";'), "The font route is handled separately from generic static assets.");
 assert.ok(worker.includes('/assets/fonts/NotoSansTC-VF.ttf?v=20261216-audio-noto-font-r1'), "The persistent font uses a versioned cache key.");
