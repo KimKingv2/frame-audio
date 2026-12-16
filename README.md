@@ -69,6 +69,7 @@ FRAME Audio 是以 VPS Alist 為音訊來源的私人音訊平台，包含 **Mus
 - 網站共用同一份 HTML／CSS／JavaScript 播放器；PWA 不另寫一套 UI，也不改動 Music、Podcasts、播放佇列、續播、掃描、統計或 D1／R2 資料契約。
 - `pages/manifest.webmanifest` 定義 FRAME Audio 的獨立視窗、啟動畫面顏色與黑底六根紫色音柱圖示；`pages/sw.js` 負責快取應用程式外殼。
 - Service Worker 只預載及更新網站 HTML／CSS／JavaScript／品牌圖示等同源靜態資源。所有 `/api/` 請求、Cloudflare Access 驗證、Artwork API、跨來源請求、HTTP Range，以及 `request.destination` 為 `audio`／`video` 的媒體請求都明確旁路，不進入 Cache Storage。
+- **字體：** Audio 使用與 FRAME Reader 相同的 Noto Sans TC Variable Font（100–900）。Audio 透過同源 Pages Function 串流 Reader Repository 固定 Commit `f526b8817a4de8fa4c1bac53db6db03247f413d0` 的字體檔，避免在兩個 Repository 重複保存約 11.4 MiB 二進位檔；瀏覽器只請求 Audio 自己的字體路徑。Service Worker 將字體存入獨立穩定 Cache Storage `frame-audio-fonts-v1`，先查本機、未命中才下載；一般 PWA shell 更新不會清除此快取。字體重新換版才更新 URL 版本。授權文件見 [Noto Sans TC OFL](pages/assets/licenses/NotoSansTC-OFL.txt)。
 - 離線時可載入已快取的網站外殼；曲庫資料仍依現有 IndexedDB／D1 設計處理。PWA 不代表可離線串流原始音訊，也不會把音訊下載至 Cloudflare。瀏覽器自己的 HTTP 媒體快取仍取決於最終音源回應標頭，Service Worker 旁路不等於瀏覽器 HTTP cache 已停用。
 - 安裝方式由瀏覽器／作業系統提供：Chrome／Edge 使用安裝功能；iPhone／iPad 使用 Safari 的「加入主畫面」並以網頁 App 開啟；macOS 可由 Safari 加入 Dock 或使用 Chromium 瀏覽器安裝。
 - Android 原生 WebView 外殼先保留，繼續提供目前的 JavaScript bridge、原生 MediaSession 與 Foreground Service。從 Chrome 安裝的 PWA 是獨立 App 儲存環境，不與 WebView 的 CookieManager 或原生 MediaPlaybackService 共用；必須分別驗收 Access 登入、背景播放、鎖屏與耳機控制後，才決定是否調整原生外殼定位。

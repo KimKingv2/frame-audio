@@ -2,7 +2,12 @@
  * Cache the static application shell only. API, authentication, stream and
  * Range requests always go directly to the network.
  */
-const CACHE_NAME = "frame-audio-pwa-shell-v14";
+const CACHE_NAME = "frame-audio-pwa-shell-v15";
+const FONT_CACHE = "frame-audio-fonts-v1";
+const FONT_PATH = "/assets/fonts/NotoSansTC-VF.ttf";
+const CORE_FONTS = [
+  "/assets/fonts/NotoSansTC-VF.ttf?v=20261216-audio-noto-font-r1"
+];
 
 const CORE_ASSETS = [
   "/",
@@ -43,6 +48,80 @@ function isCacheableStaticAsset(url) {
   if (!url.pathname.startsWith("/assets/")) return false;
 
   return /\.(?:css|js|mjs|svg|png|webp|ico|woff2?|ttf)$/i.test(url.pathname);
+}
+
+
+async function pruneFontVersions(cache, currentUrl) {
+  const current = new URL(currentUrl);
+  const keys = await cache.keys();
+  await Promise.all(keys.filter(key => {
+    const candidate = new URL(key.url);
+    return candidate.pathname === current.pathname && candidate.href !== current.href;
+  }).map(key => cache.delete(key)));
+}
+
+function isCacheablePersistentFont(response, expectedUrl) {
+  if (!response || !response.ok || response.status !== 200 || response.redirected) return false;
+  if (response.type !== "basic") return false;
+  const finalUrl = new URL(response.url || expectedUrl);
+  if (finalUrl.origin !== self.location.origin) return false;
+  const cacheControl = (response.headers.get("Cache-Control") || "").toLowerCase();
+  if (cacheControl.includes("no-store")) return false;
+  if ((response.headers.get("Content-Disposition") || "").toLowerCase().includes("attachment")) return false;
+  return (response.headers.get("Content-Type") || "").toLowerCase().includes("font");
+}
+
+async function precachePersistentFont(path) {
+  const url = new URL(path, self.location.origin);
+  const request = new Request(url.href, {
+    method: "GET",
+    mode: "same-origin",
+    credentials: "same-origin",
+    cache: "default"
+  });
+  const cache = await caches.open(FONT_CACHE);
+  try {
+    if (await cache.match(request)) {
+      await pruneFontVersions(cache, url.href);
+      return;
+    }
+
+    // Migrate an exact font response from any prior shell cache before fetching.
+    const names = await caches.keys();
+    for (const name of names.filter(value => value.startsWith("frame-audio-pwa-shell-"))) {
+      const legacy = await caches.open(name);
+      const cached = await legacy.match(request);
+      if (isCacheablePersistentFont(cached, url.href)) {
+        await cache.put(request, cached.clone());
+        await pruneFontVersions(cache, url.href);
+        return;
+      }
+    }
+
+    const response = await fetch(request);
+    if (isCacheablePersistentFont(response, url.href)) {
+      await cache.put(request, response.clone());
+      await pruneFontVersions(cache, url.href);
+    }
+  } catch (_) {
+    // A transient font-origin failure must not prevent the Audio shell update.
+  }
+}
+
+async function handlePersistentFontAsset(request) {
+  const cache = await caches.open(FONT_CACHE);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  try {
+    const response = await fetch(request);
+    if (isCacheablePersistentFont(response, request.url)) {
+      await cache.put(request, response.clone());
+      await pruneFontVersions(cache, request.url);
+    }
+    return response;
+  } catch (_) {
+    return Response.error();
+  }
 }
 
 async function preloadApplicationShell() {
@@ -124,6 +203,7 @@ async function staleWhileRevalidate(request, event) {
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     await preloadApplicationShell();
+    await Promise.all(CORE_FONTS.map(precachePersistentFont));
     await self.skipWaiting();
   })());
 });
@@ -151,6 +231,11 @@ self.addEventListener("fetch", (event) => {
 
   // Never cache private data, Access responses, artwork APIs or catalogue APIs.
   if (/^\/api(?:\/|$)/.test(url.pathname)) return;
+
+  if (url.pathname === FONT_PATH) {
+    event.respondWith(handlePersistentFontAsset(request));
+    return;
+  }
 
   if (request.mode === "navigate") {
     event.respondWith(networkFirstNavigation(request));
