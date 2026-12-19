@@ -29,7 +29,7 @@ assert.ok(main.includes("maxResponseBytes = 4 * 1024 * 1024") && main.includes("
 assert.ok(main.includes('Collections.singleton(SECURE_BRIDGE_ORIGIN)') && main.includes("if (!isMainFrame"), "Native API bridge remains restricted to the exact HTTPS main-frame origin");
 assert.ok(readme.includes("原生受限網路橋接") && readme.includes("不代理音訊 bytes"), "Android README documents native API transport without media proxying");
 assert.ok(launcherForeground.includes('android:pivotX="54"') && launcherForeground.includes('android:pivotY="54"') && launcherForeground.includes('android:scaleX="0.72"') && launcherForeground.includes('android:scaleY="0.72"'), "Launcher foreground is uniformly scaled to leave centered black margins on all four sides");
-assert.match(gradle, /versionCode = 7/);
-assert.ok(gradle.includes('versionName = "0.1.6"'));
+assert.match(gradle, /versionCode = 8/);
+assert.ok(gradle.includes('versionName = "0.1.7"'));
 
 console.log("FRAME Audio Android Local OpenList cleartext boundary checks passed.");
