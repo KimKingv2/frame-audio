@@ -16,14 +16,22 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Base64;
+import android.util.Log;
 
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
+import java.util.ArrayDeque;
+import java.util.Deque;
 
 public final class MediaPlaybackService extends Service {
     private static final String CHANNEL_ID = "frame_audio_playback";
     private static final int NOTIFICATION_ID = 7401;
+    private static final String TAG = "FRAMEAudioMedia";
+    private static final int MAX_PENDING_MEDIA_COMMANDS = 24;
+    private static final int MAX_MEDIA_COMMAND_ATTEMPTS = 12;
+    private static final long MEDIA_COMMAND_TTL_MS = 120_000L;
+    private static final long MEDIA_COMMAND_ACK_TIMEOUT_MS = 2_500L;
 
     private static final String ACTION_METADATA = "top.kimkingv2.frameaudio.action.METADATA";
     private static final String ACTION_STATE = "top.kimkingv2.frameaudio.action.STATE";
@@ -48,6 +56,11 @@ public final class MediaPlaybackService extends Service {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private MediaSession mediaSession;
     private NotificationManager notificationManager;
+    private final Deque<PendingMediaCommand> pendingMediaCommands = new ArrayDeque<>();
+    private long nextMediaCommandId = 0L;
+    private PendingMediaCommand inFlightMediaCommand;
+    private Runnable mediaCommandAckTimeout;
+    private Runnable mediaCommandRetry;
 
     private String title = "FRAME Audio";
     private String artist = "音訊播放器";
@@ -406,8 +419,149 @@ public final class MediaPlaybackService extends Service {
         }
     }
 
+    public static void onActivityReady() {
+        MediaPlaybackService active = instance;
+        if (active != null) {
+            active.mainHandler.post(active::retryPendingMediaCommandsNow);
+        }
+    }
+
     private void dispatchCommand(String action, long positionMs) {
-        MainActivity.dispatchMediaCommandFromService(action, positionMs);
+        String normalizedAction = action;
+        if ("toggle".equals(normalizedAction)) {
+            normalizedAction = playing ? "pause" : "play";
+        }
+        if (!("play".equals(normalizedAction)
+                || "pause".equals(normalizedAction)
+                || "next".equals(normalizedAction)
+                || "previous".equals(normalizedAction)
+                || "seek".equals(normalizedAction)
+                || "stop".equals(normalizedAction))) {
+            return;
+        }
+        if (pendingMediaCommands.size() >= MAX_PENDING_MEDIA_COMMANDS) {
+            Log.w(TAG, "Dropping media command because the pending queue is full: " + normalizedAction);
+            return;
+        }
+
+        String commandId = "fa-" + SystemClock.elapsedRealtime() + "-" + (++nextMediaCommandId);
+        pendingMediaCommands.addLast(new PendingMediaCommand(commandId, normalizedAction, positionMs));
+        drainPendingMediaCommands();
+    }
+
+    private void drainPendingMediaCommands() {
+        if (inFlightMediaCommand != null) return;
+        removeExpiredMediaCommands();
+        PendingMediaCommand command = pendingMediaCommands.peekFirst();
+        if (command == null) return;
+        if (command.attempts >= MAX_MEDIA_COMMAND_ATTEMPTS) {
+            pendingMediaCommands.removeFirst();
+            Log.w(TAG, "Media command expired after retries: " + command.action);
+            drainPendingMediaCommands();
+            return;
+        }
+
+        inFlightMediaCommand = command;
+        command.attempts++;
+        MainActivity.dispatchMediaCommandFromService(
+                command.id,
+                command.action,
+                command.positionMs,
+                handled -> mainHandler.post(() -> handleMediaCommandResult(command.id, handled))
+        );
+
+        mediaCommandAckTimeout = () -> handleMediaCommandResult(command.id, false);
+        mainHandler.postDelayed(mediaCommandAckTimeout, MEDIA_COMMAND_ACK_TIMEOUT_MS);
+    }
+
+    private void handleMediaCommandResult(String commandId, boolean handled) {
+        PendingMediaCommand command = inFlightMediaCommand;
+        if (command == null || !command.id.equals(commandId)) return;
+        if (mediaCommandAckTimeout != null) {
+            mainHandler.removeCallbacks(mediaCommandAckTimeout);
+            mediaCommandAckTimeout = null;
+        }
+        inFlightMediaCommand = null;
+
+        if (handled) {
+            PendingMediaCommand head = pendingMediaCommands.peekFirst();
+            if (head != null && head.id.equals(command.id)) {
+                pendingMediaCommands.removeFirst();
+            }
+            drainPendingMediaCommands();
+            return;
+        }
+        scheduleMediaCommandRetry(command);
+    }
+
+    private void scheduleMediaCommandRetry(PendingMediaCommand command) {
+        long age = SystemClock.elapsedRealtime() - command.createdAtMs;
+        if (command.attempts >= MAX_MEDIA_COMMAND_ATTEMPTS || age >= MEDIA_COMMAND_TTL_MS) {
+            PendingMediaCommand head = pendingMediaCommands.peekFirst();
+            if (head != null && head.id.equals(command.id)) pendingMediaCommands.removeFirst();
+            Log.w(TAG, "Media command was not acknowledged before expiry: " + command.action);
+            drainPendingMediaCommands();
+            return;
+        }
+
+        long exponent = Math.min(Math.max(0, command.attempts - 1), 4);
+        long delayMs = Math.min(8_000L, 500L << exponent);
+        if (mediaCommandRetry != null) mainHandler.removeCallbacks(mediaCommandRetry);
+        mediaCommandRetry = () -> {
+            mediaCommandRetry = null;
+            drainPendingMediaCommands();
+        };
+        mainHandler.postDelayed(mediaCommandRetry, delayMs);
+    }
+
+    private void retryPendingMediaCommandsNow() {
+        if (pendingMediaCommands.isEmpty()) return;
+        if (mediaCommandRetry != null) {
+            mainHandler.removeCallbacks(mediaCommandRetry);
+            mediaCommandRetry = null;
+        }
+        // Re-send the same ID after Activity/WebView resume. JS de-duplicates
+        // commands if the original evaluation completed but its callback stalled.
+        if (inFlightMediaCommand != null) {
+            if (mediaCommandAckTimeout != null) {
+                mainHandler.removeCallbacks(mediaCommandAckTimeout);
+                mediaCommandAckTimeout = null;
+            }
+            inFlightMediaCommand = null;
+        }
+        drainPendingMediaCommands();
+    }
+
+    private void removeExpiredMediaCommands() {
+        long now = SystemClock.elapsedRealtime();
+        while (!pendingMediaCommands.isEmpty()
+                && now - pendingMediaCommands.peekFirst().createdAtMs >= MEDIA_COMMAND_TTL_MS) {
+            PendingMediaCommand expired = pendingMediaCommands.removeFirst();
+            Log.w(TAG, "Discarding expired media command: " + expired.action);
+        }
+    }
+
+    private void clearPendingMediaCommands() {
+        if (mediaCommandAckTimeout != null) mainHandler.removeCallbacks(mediaCommandAckTimeout);
+        if (mediaCommandRetry != null) mainHandler.removeCallbacks(mediaCommandRetry);
+        mediaCommandAckTimeout = null;
+        mediaCommandRetry = null;
+        inFlightMediaCommand = null;
+        pendingMediaCommands.clear();
+    }
+
+    private static final class PendingMediaCommand {
+        final String id;
+        final String action;
+        final long positionMs;
+        final long createdAtMs = SystemClock.elapsedRealtime();
+        int attempts;
+
+        PendingMediaCommand(String id, String action, long positionMs) {
+            this.id = id;
+            this.action = action;
+            this.positionMs = Math.max(0L, positionMs);
+        }
     }
 
     private static String nonEmpty(String value, String fallback) {
@@ -433,6 +587,7 @@ public final class MediaPlaybackService extends Service {
             mediaSession.setMetadata(new MediaMetadata.Builder().build());
             mediaSession.setActive(false);
         }
+        clearPendingMediaCommands();
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
         super.onTaskRemoved(rootIntent);
@@ -440,6 +595,7 @@ public final class MediaPlaybackService extends Service {
 
     @Override
     public void onDestroy() {
+        clearPendingMediaCommands();
         if (mediaSession != null) {
             mediaSession.setActive(false);
             mediaSession.release();

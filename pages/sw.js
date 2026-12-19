@@ -2,7 +2,7 @@
  * Cache the static application shell only. API, authentication, stream and
  * Range requests always go directly to the network.
  */
-const CACHE_NAME = "frame-audio-pwa-shell-v18";
+const CACHE_NAME = "frame-audio-pwa-shell-v19";
 const FONT_CACHE = "frame-audio-fonts-v1";
 const FONT_PATH = "/assets/fonts/NotoSansTC-VF.ttf";
 const CORE_FONTS = [
@@ -20,7 +20,7 @@ const CORE_ASSETS = [
   "/assets/css/interaction.css?v=20261214-queue-search-r1",
   "/assets/css/pwa.css?v=20261208-pwa1",
   "/assets/css/now-playing-controls.css?v=20261216-unified-now-playing-visual-r3",
-  "/assets/js/app.js?v=20261216-unified-now-playing-controls-r2",
+  "/assets/js/app.js?v=20261219-android-media-command-r1",
   "/assets/js/local-openlist-session.js?v=20261215-android-native-openlist-api-r1",
   "/assets/js/now-playing-marquee.js?v=20261208-dock-marquee2",
   "/assets/js/pwa.js?v=20261208-pwa1",
@@ -28,7 +28,7 @@ const CORE_ASSETS = [
   "/assets/js/metadata-inspector.js?v=20261117-download-native1",
   "/assets/js/metadata-inspector.js?v=20261116-provider-module-singleton7",
   "/assets/js/podcast-scanner.js?v=20261208-scan-time-limit-20000s",
-  "/assets/js/library-ui.js?v=20261216-unified-now-playing-controls-r2",
+  "/assets/js/library-ui.js?v=20261219-android-media-command-r1",
   "/assets/js/search-normalization.js?v=20261214-bilingual-search-r1",
   "/assets/js/player-effects.js?v=20261214-track-switch-pop-r1",
   "/assets/js/catalog-cache.js?v=20261214-track-catalog-paint-r1"

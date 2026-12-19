@@ -8,6 +8,7 @@ on:
       - "android/**"
       - ".github/workflows/android-build.yml"
       - ".github/scripts/check-android-local-network.mjs"
+      - ".github/scripts/test-android-media-command.mjs"
   pull_request:
     branches:
       - main
@@ -15,6 +16,7 @@ on:
       - "android/**"
       - ".github/workflows/android-build.yml"
       - ".github/scripts/check-android-local-network.mjs"
+      - ".github/scripts/test-android-media-command.mjs"
   workflow_dispatch:
 
 permissions:
@@ -49,6 +51,9 @@ jobs:
 
       - name: Validate Android Local OpenList network boundary
         run: node .github/scripts/check-android-local-network.mjs
+
+      - name: Test Android background media command delivery
+        run: node .github/scripts/test-android-media-command.mjs
 
       - name: Build debug APK
         run: gradle -p android :app:assembleDebug --no-daemon

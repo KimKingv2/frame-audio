@@ -11,6 +11,7 @@ on:
       - "functions/assets/fonts/**"
       - "android/**"
       - ".github/scripts/check-pwa.mjs"
+      - ".github/scripts/test-android-media-command.mjs"
       - ".github/scripts/test-openlist-network-policy.mjs"
       - ".github/workflows/pwa-check.yml"
   pull_request:
@@ -22,6 +23,7 @@ on:
       - "functions/assets/fonts/**"
       - "android/**"
       - ".github/scripts/check-pwa.mjs"
+      - ".github/scripts/test-android-media-command.mjs"
       - ".github/workflows/pwa-check.yml"
   workflow_dispatch:
 
@@ -55,9 +57,13 @@ jobs:
           node --check .github/scripts/test-openlist-network-policy.mjs
           node --check functions/api/catalog/manifest.js
           node --check .github/scripts/check-pwa.mjs
+          node --check .github/scripts/test-android-media-command.mjs
 
       - name: Test manual audio switch transitions
         run: node .github/scripts/test-audio-transition.mjs
+
+      - name: Test Android background media command delivery
+        run: node .github/scripts/test-android-media-command.mjs
 
       - name: Test Simplified and Traditional Chinese search
         run: node .github/scripts/test-search-normalization.mjs

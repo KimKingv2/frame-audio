@@ -113,7 +113,7 @@ const mediaExclusion = worker.indexOf('if (request.destination === "audio" || re
 const staticDispatch = worker.indexOf("if (isCacheableStaticAsset(url))", fetchHandler);
 assert.ok(fetchHandler >= 0 && apiExclusion >= 0 && rangeExclusion >= 0 && mediaExclusion >= 0 && staticDispatch >= 0, "API, Range, audio/video and static-resource guards are required.");
 assert.ok(apiExclusion < staticDispatch && rangeExclusion < staticDispatch && mediaExclusion < staticDispatch, "Network-only guards must run before static caching.");
-assert.match(worker, /frame-audio-pwa-shell-v18/);
+assert.match(worker, /frame-audio-pwa-shell-v19/);
 assert.ok(corePaths.includes("/assets/css/now-playing-controls.css?v=20261216-unified-now-playing-visual-r3"), "The new Now Playing controls stylesheet is precached.");
 assert.ok(worker.includes('const FONT_CACHE = "frame-audio-fonts-v1";'), "The font has a separate stable Cache Storage.");
 assert.ok(worker.includes('const FONT_PATH = "/assets/fonts/NotoSansTC-VF.ttf";'), "The font route is handled separately from generic static assets.");
@@ -131,9 +131,9 @@ assert.ok(fontLicense.includes("SIL OPEN FONT LICENSE Version 1.1"), "The font l
 assert.ok(corePaths.includes("/assets/js/local-openlist-session.js?v=20261215-android-native-openlist-api-r1"), "Secure Local OpenList session module is precached");
 assert.ok(corePaths.includes("/assets/js/openlist-client.js?v=20261215-android-native-openlist-api-r1"), "OpenList client with the Tailscale local-network allowlist is precached");
 assert.ok(app.includes('from "./openlist-client.js?v=20261215-android-native-openlist-api-r1"') && player.includes('from "./openlist-client.js?v=20261215-android-native-openlist-api-r1"'), "App and player share one configured OpenList client module instance");
-assert.ok(corePaths.includes("/assets/js/app.js?v=20261216-unified-now-playing-controls-r2"), "Updated Audio app entry bundle is precached");
-assert.ok(html.includes('/assets/js/app.js?v=20261216-unified-now-playing-controls-r2'), "The HTML entry point requests the versioned app bundle.");
-assert.ok(app.includes('from "./library-ui.js?v=20261216-unified-now-playing-controls-r2"'), "The app imports the versioned player UI bundle.");
+assert.ok(corePaths.includes("/assets/js/app.js?v=20261219-android-media-command-r1"), "Updated Audio app entry bundle is precached");
+assert.ok(html.includes('/assets/js/app.js?v=20261219-android-media-command-r1'), "The HTML entry point requests the versioned app bundle.");
+assert.ok(app.includes('from "./library-ui.js?v=20261219-android-media-command-r1"'), "The app imports the versioned player UI bundle.");
 const modeButtonStart=player.indexOf("function updatePlayerModeButton()");
 const shuffleButtonStart=player.indexOf("function updateShuffleButton()");
 const shuffleButtonEnd=player.indexOf("function rebuildShuffleOrder(",shuffleButtonStart);
@@ -143,7 +143,7 @@ const shuffleButtonSource=player.slice(shuffleButtonStart,shuffleButtonEnd);
 assert.ok(modeButtonSource.includes("PLAYER_CONTROL_ICONS.sequential") && modeButtonSource.includes("PLAYER_CONTROL_ICONS.repeatOne") && modeButtonSource.includes("PLAYER_CONTROL_ICONS.repeatAll") && modeButtonSource.includes("button.dataset.mode=state.playMode"), "Sequential, repeat-one and repeat-all each select the appropriate SVG and mode state.");
 assert.ok(shuffleButtonSource.includes("PLAYER_CONTROL_ICONS.shuffle") && shuffleButtonSource.includes("button.dataset.enabled=String(state.shuffleEnabled)") && shuffleButtonSource.includes('setAttribute("aria-pressed",String(state.shuffleEnabled))'), "Shuffle SVG, data state and accessible pressed state remain synchronized.");
 assert.ok(player.includes('$("#player-shuffle")?.addEventListener("click"') && player.includes('$("#player-mode")?.addEventListener("click"'), "Both original playback control click handlers remain intact.");
-assert.ok(corePaths.includes("/assets/js/library-ui.js?v=20261216-unified-now-playing-controls-r2"), "Updated player module is precached");
+assert.ok(corePaths.includes("/assets/js/library-ui.js?v=20261219-android-media-command-r1"), "Updated player module is precached");
 assert.ok(player.includes("function scheduleTrackCatalogWarmup()") &&
   player.includes('ensureCatalogKind("tracks",{renderOnComplete:false})') &&
   player.includes('window.requestIdleCallback(start,{timeout:1200})'),
@@ -242,8 +242,8 @@ assert.match(androidMain, /webView\.clearCache\(true\)/);
 assert.match(androidMain, /settings\.setCacheMode\(WebSettings\.LOAD_NO_CACHE\)/);
 assert.match(androidMain, /settings\.setDomStorageEnabled\(true\)/);
 assert.ok(launcherForeground.includes('android:pivotX="54"') && launcherForeground.includes('android:pivotY="54"') && launcherForeground.includes('android:scaleX="0.72"') && launcherForeground.includes('android:scaleY="0.72"'), "Adaptive launcher foreground keeps balanced black margins on all four sides");
-assert.match(androidGradle, /versionCode = 7/);
-assert.ok(androidGradle.includes('versionName = "0.1.6"'));
+assert.match(androidGradle, /versionCode = 8/);
+assert.ok(androidGradle.includes('versionName = "0.1.7"'));
 
 console.log("PWA, original-media protection and encrypted Local OpenList session validation passed.");
 console.log("Manifest, app shell, API/Range/audio exclusions, direct streaming, next-track preload, artwork-only Android IndexedDB cache and Android no-cache settings are valid.");

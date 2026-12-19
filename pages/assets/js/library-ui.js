@@ -2714,7 +2714,7 @@ export function initLibraryUI(options = {}) {
   }
 
   function updateMediaPositionState(force=false) {
-    const session = navigator.mediaSession;
+    const session = isAndroidNativeShell() ? null : navigator.mediaSession;
     if (!state.currentItem) {
       syncAndroidMediaPlaybackState(true);
       return;
@@ -2744,7 +2744,7 @@ export function initLibraryUI(options = {}) {
   }
 
   function syncMediaSessionPlaybackState(forcePosition=true) {
-    const session = navigator.mediaSession;
+    const session = isAndroidNativeShell() ? null : navigator.mediaSession;
     if (session) {
       try {
         session.playbackState = !state.currentItem ? "none" : audio.paused ? "paused" : "playing";
@@ -2755,7 +2755,7 @@ export function initLibraryUI(options = {}) {
   }
 
   function syncMediaSessionMetadata(item) {
-    const session = navigator.mediaSession;
+    const session = isAndroidNativeShell() ? null : navigator.mediaSession;
     const title = item?.title || "";
     const artist = item ? (item.subtitle || item.artist || (Array.isArray(item.artists) ? item.artists.join(" / ") : "") || item.albumArtist || item.album || (item.itemType === "episode" ? "Podcast" : "")) : "";
     const album = item ? String(item.album || item.showTitle || (item.itemType === "episode" ? artist : "") || "") : "";
@@ -2860,6 +2860,12 @@ export function initLibraryUI(options = {}) {
   function setupMediaSessionActions() {
     const session = navigator.mediaSession;
     if (!session || typeof session.setActionHandler !== "function") return;
+    if (isAndroidNativeShell()) {
+      for (const action of ["play", "pause", "previoustrack", "nexttrack", "seekbackward", "seekforward", "seekto", "stop"]) {
+        try { session.setActionHandler(action, null); } catch {}
+      }
+      return;
+    }
     const handlers = {
       play: () => { if (state.currentItem && audio.src && audio.paused) audio.play().catch(() => {}); },
       pause: () => { if (!audio.paused) audio.pause(); },
@@ -3211,16 +3217,92 @@ export function initLibraryUI(options = {}) {
   }
 
   function next(delta) {
-    if (!state.queue.length || state.queueIndex < 0 || !state.currentItem) return;
+    if (!state.queue.length || state.queueIndex < 0 || !state.currentItem) return false;
     if (delta < 0 && Number(audio.currentTime || 0) > 3) {
       audio.currentTime = 0;
       updateMediaPositionState(true);
-      return;
+      return true;
     }
     const target = nextQueueIndex(delta);
-    if (target < 0 || target >= state.queue.length) return;
+    if (target < 0 || target >= state.queue.length) return false;
     void playItem(state.currentItem.itemType, state.queue[target], state.queue, target, { preserveQueue: true });
+    return true;
   }
+
+  // Android commands target the live player state directly. A bounded command-ID
+  // cache makes native retries safe if a background WebView delays its callback.
+  const handledAndroidMediaCommands = new Set();
+  function handleAndroidMediaCommand(commandId, action, positionMs) {
+    const id = String(commandId || "");
+    const command = String(action || "");
+    if (!isAndroidNativeShell() || !id) return false;
+    if (handledAndroidMediaCommands.has(id)) return true;
+    if (!state.currentItem) return false;
+
+    let handled = false;
+    try {
+      switch (command) {
+        case "next":
+          next(1);
+          handled = true;
+          break;
+        case "previous":
+          next(-1);
+          handled = true;
+          break;
+        case "play":
+          if (!audio.src && state.restoredPlaybackPending && state.currentItem && state.queue[state.queueIndex]) {
+            void playItem(state.currentItem.itemType, state.queue[state.queueIndex], state.queue, state.queueIndex, {
+              preserveQueue: true,
+              restorePositionMs: state.restorePositionMs
+            });
+          } else if (audio.paused && audio.src) {
+            audio.play().catch(() => {});
+          }
+          handled = true;
+          break;
+        case "pause":
+          if (!audio.paused) audio.pause();
+          handled = true;
+          break;
+        case "seek": {
+          const target = Math.max(0, Number(positionMs) || 0) / 1000;
+          if (Number.isFinite(audio.duration) && audio.duration > 0) {
+            audio.currentTime = Math.min(audio.duration, target);
+          } else {
+            audio.currentTime = target;
+          }
+          updateMediaPositionState(true);
+          timeline();
+          handled = true;
+          break;
+        }
+        case "stop": {
+          const stopButton = $("#player-stop");
+          if (!stopButton) return false;
+          stopButton.click();
+          handled = true;
+          break;
+        }
+        default:
+          return false;
+      }
+    } catch (error) {
+      console.warn("[FRAME Audio] Native media command failed", command, error);
+      return false;
+    }
+
+    if (handled) {
+      handledAndroidMediaCommands.add(id);
+      if (handledAndroidMediaCommands.size > 64) {
+        const oldest = handledAndroidMediaCommands.values().next().value;
+        handledAndroidMediaCommands.delete(oldest);
+      }
+    }
+    return handled;
+  }
+  window.frameAudioHandleAndroidMediaCommand = handleAndroidMediaCommand;
+
   setupMediaSessionActions();
 
   async function reindexError(i) {

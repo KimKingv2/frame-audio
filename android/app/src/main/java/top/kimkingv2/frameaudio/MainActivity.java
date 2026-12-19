@@ -251,6 +251,9 @@ public final class MainActivity extends Activity {
                 offlinePanel.setVisibility(View.GONE);
                 suppressTouchHighlight(view, url);
                 CookieManager.getInstance().flush();
+                if (isFrameAudioPage(url)) {
+                    MediaPlaybackService.onActivityReady();
+                }
             }
 
             @Override
@@ -873,6 +876,7 @@ public final class MainActivity extends Activity {
         if (webView != null) {
             webView.onResume();
         }
+        MediaPlaybackService.onActivityReady();
     }
 
     @Override
@@ -931,37 +935,50 @@ public final class MainActivity extends Activity {
                 && pageHost.equalsIgnoreCase(appHost);
     }
 
-    public static void dispatchMediaCommandFromService(String action, long positionMs) {
+    public interface MediaCommandCallback {
+        void onResult(boolean handled);
+    }
+
+    public static void dispatchMediaCommandFromService(
+            String commandId,
+            String action,
+            long positionMs,
+            MediaCommandCallback callback
+    ) {
         WeakReference<MainActivity> reference = activeInstance;
         MainActivity activity = reference == null ? null : reference.get();
         if (activity == null) {
+            if (callback != null) callback.onResult(false);
             return;
         }
-        activity.runOnUiThread(() -> activity.dispatchMediaCommand(action, positionMs));
+        activity.runOnUiThread(() -> activity.dispatchMediaCommand(commandId, action, positionMs, callback));
     }
 
-    private void dispatchMediaCommand(String action, long positionMs) {
-        if (webView == null || !isFrameAudioPage(currentPageUrl)) {
+    private void dispatchMediaCommand(
+            String commandId,
+            String action,
+            long positionMs,
+            MediaCommandCallback callback
+    ) {
+        if (callback == null) return;
+        WebView target = webView;
+        if (target == null || !isFrameAudioPage(currentPageUrl)) {
+            callback.onResult(false);
             return;
         }
 
-        String script;
-        if ("play".equals(action) || "pause".equals(action)) {
-            script = "document.getElementById('player-toggle')?.click();";
-        } else if ("next".equals(action)) {
-            script = "document.getElementById('player-next')?.click();";
-        } else if ("previous".equals(action)) {
-            script = "document.getElementById('player-prev')?.click();";
-        } else if ("stop".equals(action)) {
-            script = "document.getElementById('player-stop')?.click();";
-        } else if ("seek".equals(action)) {
-            long safePosition = Math.max(0L, positionMs);
-            script = "(function(){const a=document.getElementById('audio-player');if(a)a.currentTime="
-                    + (safePosition / 1000.0) + ";})();";
-        } else {
-            return;
+        long safePosition = Math.max(0L, positionMs);
+        String safeId = JSONObject.quote(commandId == null ? "" : commandId);
+        String safeAction = JSONObject.quote(action == null ? "" : action);
+        String script = "(function(){try{const handler=window.frameAudioHandleAndroidMediaCommand;"
+                + "if(typeof handler!=='function')return false;"
+                + "return handler(" + safeId + "," + safeAction + "," + safePosition + ")===true;"
+                + "}catch(e){return false;}})();";
+        try {
+            target.evaluateJavascript(script, value -> callback.onResult("true".equals(value)));
+        } catch (RuntimeException error) {
+            callback.onResult(false);
         }
-        webView.evaluateJavascript(script, null);
     }
 
     public final class AndroidMediaBridge {
